@@ -225,6 +225,8 @@
   ansible.builtin.systemd:
     name: sshd
     state: restarted
+  register: sshd_restart
+  ignore_errors: true
   when: sshd_active.rc == 0
   listen: Restart sshd
 
@@ -243,6 +245,8 @@
   ansible.builtin.command:
     cmd: nmcli general reload conf
   changed_when: true
+  register: networkmanager_reload
+  ignore_errors: true
   when: networkmanager_active.rc == 0
   listen: Reload NetworkManager
 
@@ -261,6 +265,8 @@
   ansible.builtin.systemd:
     name: sssd
     state: restarted
+  register: sssd_restart
+  ignore_errors: true
   when: sssd_active.rc == 0
   listen: Restart sssd
 
@@ -279,6 +285,8 @@
   ansible.builtin.systemd:
     name: pcscd
     state: restarted
+  register: pcscd_restart
+  ignore_errors: true
   when: pcscd_active.rc == 0
   listen: Restart pcscd
 
@@ -297,30 +305,42 @@
   ansible.builtin.command:
     cmd: postfix reload
   changed_when: true
+  register: postfix_reload
+  ignore_errors: true
   when: postfix_active.rc == 0
   listen: Reload postfix
 
 ###############################################################################
-# Rules Handler Failures
+# Handler Failures
 ###############################################################################
-# Must stay the last handler: a failed host runs no later handler, so the rules
-# handlers above only report their errors (ignore_errors) and this fails the host.
-- name: Fail if the audit or fapolicyd rules did not apply
+# Must stay the last handler: a failed host runs no later handler, so the handlers
+# above only report their errors (ignore_errors) and this one fails the host.
+- name: Fail if any handler did not complete
   vars:
-    rules_handler_results:
+    handler_results:
       fagenrules --load: "{{ fagenrules_load_failure | default({}) }}"
       augenrules --load: "{{ augenrules_load | default({}) }}"
       audit immutable, reboot pending: "{{ audit_immutable_pending | default({}) }}"
       audit load stopped before -e 2: "{{ audit_load_incomplete | default({}) }}"
-    rules_handler_failures: >-
-      {{ rules_handler_results | dict2items
+      sshd restart: "{{ sshd_restart | default({}) }}"
+      NetworkManager reload: "{{ networkmanager_reload | default({}) }}"
+      sssd restart: "{{ sssd_restart | default({}) }}"
+      pcscd restart: "{{ pcscd_restart | default({}) }}"
+      postfix reload: "{{ postfix_reload | default({}) }}"
+    handler_failures: >-
+      {{ handler_results | dict2items
          | selectattr('value.failed', 'defined') | selectattr('value.failed')
          | map(attribute='key') | list }}
   ansible.builtin.fail:
     msg: >-
-      Rules handlers failed on this host: {{ rules_handler_failures | join('; ') }}.
+      Handlers failed on this host: {{ handler_failures | join('; ') }}.
       Each error is printed above, marked "...ignoring".
-  when: rules_handler_failures | length > 0
+  when: handler_failures | length > 0
   listen:
     - Reload auditd rules
     - Reload fapolicyd rules
+    - Restart sshd
+    - Reload NetworkManager
+    - Restart sssd
+    - Restart pcscd
+    - Reload postfix

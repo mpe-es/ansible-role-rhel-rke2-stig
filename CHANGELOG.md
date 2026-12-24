@@ -124,12 +124,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   prints any error, and fails the play after every other handler has run. The
   play now also fails on a host that has both `/etc/fapolicyd/fapolicyd.rules`
   and rules in `rules.d`, which `fagenrules` refuses; the old handler hid that.
-- A failed audit rules handler skipped every handler after it, for both install
-  methods (#98). On an immutable host, or after a rejected rule, the sysctl,
-  sshd, NetworkManager, sssd, pcscd and postfix handlers never ran, and the
-  next run did not notify them again. The audit and fapolicyd checks now print
-  their errors and continue, and one handler at the end of the file fails the
-  play, naming each check that failed.
+- A failed handler skipped every handler after it, for both install methods
+  (#98). On an immutable host, after a rejected audit rule, or when a service
+  failed to restart or reload, the later sysctl, sshd, NetworkManager, sssd,
+  pcscd and postfix handlers never ran. The next run does not notify the
+  sysctl, sshd, NetworkManager or sssd handlers again, so those settings stayed
+  unapplied; the pcscd and postfix tasks notify on every run where their command
+  succeeds. The audit and fapolicyd checks and the sshd, NetworkManager, sssd,
+  pcscd and postfix handlers now print their errors and continue, and one
+  handler at the end of the file fails the play, naming each one that failed.
 
 ### Security
 
