@@ -13,3 +13,9 @@
     rhel_rke2_stig_rke2_tar_prefix: not a path
   roles:
     - ansible-role-rhel-rke2-stig
+  post_tasks:
+    - name: Assert rpm gates no directory
+      ansible.builtin.assert:
+        that:
+          - rhel_rke2_stig_rke2_missing_dirs == []
+          - rhel_rke2_stig_rke2_gated_dirs == []

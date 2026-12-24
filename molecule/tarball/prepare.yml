@@ -20,6 +20,3 @@
         owner: root
         group: root
         mode: '0755'
-
-- name: Lay out the tarball install
-  ansible.builtin.import_playbook: install-layout.yml

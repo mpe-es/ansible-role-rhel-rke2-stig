@@ -17,7 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   any write to the `rke2` binary. Any other method, or a prefix that is not a
   normalized absolute path, fails before the role changes the host. With `rpm`,
   the default, `10-rke2-server.rules` renders byte for byte as before. A
-  `tarball` Molecule scenario covers both prefixes and runs in CI.
+  `tarball` Molecule scenario covers both prefixes and runs in CI. A `tarball`
+  rule whose directory does not exist yet is left out with a warning, so the
+  rest of the ruleset still loads.
 
 ### Changed
 

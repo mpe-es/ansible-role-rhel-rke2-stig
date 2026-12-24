@@ -1,0 +1,48 @@
+---
+###############################################################################
+# Filename: molecule/tarball/verify-before-install.yml
+# Role: ansible-role-rhel-rke2-stig
+# Summary: Verify the audit rules when the role ran before the tarball install
+# Last Updated: 25 Dec 2026
+# Classification: UNCLASSIFIED
+###############################################################################
+- name: Verify before the install
+  hosts: all
+  gather_facts: false
+  vars_files:
+    - expected.yml
+  vars:
+    expected: "{{ rhel_rke2_stig_expected[inventory_hostname] }}"
+  tasks:
+    - name: RKE2-AUDIT | Read the RKE2 audit rules file
+      ansible.builtin.slurp:
+        src: /etc/audit/rules.d/10-rke2-server.rules
+      register: rke2_audit_content
+
+    - name: RKE2-AUDIT | Collect the rule lines
+      ansible.builtin.set_fact:
+        rke2_rule_lines: >-
+          {{ (rke2_audit_content.content | b64decode).splitlines()
+             | reject('match', '#') | reject('equalto', '') | list }}
+
+    - name: RKE2-AUDIT | Verify only rules with an existing directory were written
+      ansible.builtin.assert:
+        that:
+          - >-
+            rke2_rule_lines | select('search', '-k rke2_(exec|binary|service)$') | list
+            == expected.rke2_rules_before_install
+          - "'-w /etc/rancher/ -p wa -k k8s_config' in rke2_rule_lines"
+        fail_msg: >-
+          RKE2 rules {{ rke2_rule_lines | select('search', '-k rke2_(exec|binary|service)$') | list }}
+
+    - name: RKE2-AUDIT | Verify no rule names a missing directory
+      ansible.builtin.assert:
+        that:
+          - rke2_rule_lines | select('search', item | regex_escape) | list | length == 0
+        fail_msg: "A rule line contains {{ item }}"
+      loop: "{{ expected.missing_dirs_before_install }}"
+
+    - name: RKE2-AUDIT | Verify the RKE2 data directories and watched parents
+      ansible.builtin.include_tasks: ../default/tasks/rke2-audit-dirs.yml
+      vars:
+        rke2_expected_data_dirs: "{{ expected.data_dirs }}"

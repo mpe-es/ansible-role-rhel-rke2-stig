@@ -27,5 +27,43 @@
 - name: Converge
   hosts: all
   gather_facts: true
+  vars_files:
+    - expected.yml
   roles:
     - ansible-role-rhel-rke2-stig
+  post_tasks:
+    - name: Verify the warning matches the host state
+      vars:
+        expected: "{{ rhel_rke2_stig_expected[inventory_hostname] }}"
+      block:
+        - name: Stat the env directory
+          ansible.builtin.stat:
+            path: "{{ expected.env_dir }}"
+            get_checksum: false
+            get_attributes: false
+            get_mime: false
+          register: env_dir
+
+        - name: Verify the warning names what was left out before the install
+          ansible.builtin.assert:
+            that:
+              - rhel_rke2_stig_rke2_omitted_warning is not skipped
+              - rhel_rke2_stig_rke2_omitted_warning.msg is match('WARNING:')
+              - "'were not written' in rhel_rke2_stig_rke2_omitted_warning.msg"
+              - "'reboot loads the rules' in rhel_rke2_stig_rke2_omitted_warning.msg"
+              - >-
+                'for ' ~ expected.omitted_before_install | join(', ') ~ ' because'
+                in rhel_rke2_stig_rke2_omitted_warning.msg
+              - >-
+                'do not exist: ' ~ expected.missing_dirs_before_install | join(', ') ~ '. '
+                in rhel_rke2_stig_rke2_omitted_warning.msg
+              - "'run this role again' in rhel_rke2_stig_rke2_omitted_warning.msg"
+            fail_msg: "{{ rhel_rke2_stig_rke2_omitted_warning.msg | default('no warning') }}"
+          when: not env_dir.stat.exists
+
+        - name: Verify there is no warning after the install
+          ansible.builtin.assert:
+            that:
+              - rhel_rke2_stig_rke2_omitted_warning is skipped
+            fail_msg: "{{ rhel_rke2_stig_rke2_omitted_warning.msg | default('') }}"
+          when: env_dir.stat.exists

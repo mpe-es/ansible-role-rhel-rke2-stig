@@ -156,6 +156,13 @@ Play order:
 2. Run this role.
 3. Start `rke2-server` or `rke2-agent`.
 
+If the role runs before the install, it leaves out each tarball rule whose
+directory does not exist yet and prints a `WARNING:` naming them. One such rule
+would stop the audit load there and drop every later rule, `-e 2` included.
+After installing RKE2, run the role again to add the rules. Where audit is
+immutable by then, the new rules load only at the next reboot, as described
+below. `rpm` installs are never filtered.
+
 Switching an existing host from `rpm` to `tarball` changes
 `10-rke2-server.rules`. Where audit is already immutable (`-e 2`), the new rules
 load only at the next reboot. The role then fails with a reboot message, or

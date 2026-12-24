@@ -7,7 +7,7 @@
 #   Version-varying STIG data (audit rules + kernel module blacklist) lives in
 #   vars/rhel9.yml and vars/rhel10.yml and is loaded by tasks/main.yml based on
 #   ansible_distribution_major_version. Auto-loaded by Ansible for all hosts.
-# Last Updated: 24 Dec 2026
+# Last Updated: 25 Dec 2026
 # Classification: UNCLASSIFIED
 ###############################################################################
 
@@ -52,6 +52,13 @@ rhel_rke2_stig_rke2_unit_watch_paths: >-
   {{ rhel_rke2_stig_rke2_tar_unit_watch_paths
      if rhel_rke2_stig_rke2_install_method == 'tarball'
      else rhel_rke2_stig_rke2_rpm_unit_watch_paths }}
+
+# The binary watch path is one of the exec paths.
+rhel_rke2_stig_rke2_rule_paths: >-
+  {{ rhel_rke2_stig_rke2_exec_paths + rhel_rke2_stig_rke2_unit_watch_paths }}
+rhel_rke2_stig_rke2_gated_dirs: >-
+  {{ rhel_rke2_stig_rke2_rule_paths | map('dirname') | unique
+     if rhel_rke2_stig_rke2_install_method == 'tarball' else [] }}
 
 rhel_rke2_stig_rke2_data_dirs:
   - {path: /var/lib/rancher/rke2, mode: '0755'}

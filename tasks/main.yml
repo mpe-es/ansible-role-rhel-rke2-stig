@@ -1256,18 +1256,56 @@
         label: "{{ item.item.path }}"
       when: not item.stat.exists
 
-- name: RKE2-AUDIT | Deploy RKE2-specific audit rules
-  ansible.builtin.template:
-    src: 10-rke2-server.rules.j2
-    dest: /etc/audit/rules.d/10-rke2-server.rules
-    owner: root
-    group: root
-    mode: '0640'
-  notify: Reload auditd rules
+- name: RKE2-AUDIT | Write the RKE2 audit rules whose directories exist
   tags:
     - rke2
     - audit
     - CAT II
+  block:
+    - name: RKE2-AUDIT | Stat the directories the tarball rules need
+      ansible.builtin.stat:
+        path: "{{ item }}"
+        follow: true
+        get_checksum: false
+        get_attributes: false
+        get_mime: false
+      loop: "{{ rhel_rke2_stig_rke2_gated_dirs }}"
+      register: rhel_rke2_stig_rke2_gated_dir_stat
+
+    - name: RKE2-AUDIT | Record the missing rule directories
+      ansible.builtin.set_fact:
+        rhel_rke2_stig_rke2_missing_dirs: >-
+          {{ rhel_rke2_stig_rke2_gated_dir_stat.results
+             | rejectattr('stat.exists') | map(attribute='item') | list }}
+
+    - name: RKE2-AUDIT | Deploy RKE2-specific audit rules
+      ansible.builtin.template:
+        src: 10-rke2-server.rules.j2
+        dest: /etc/audit/rules.d/10-rke2-server.rules
+        owner: root
+        group: root
+        mode: '0640'
+      notify: Reload auditd rules
+
+    - name: RKE2-AUDIT | Warn about the audit rules left out
+      vars:
+        rhel_rke2_stig_rke2_omitted_paths: >-
+          {{ rhel_rke2_stig_rke2_rule_paths
+             | zip(rhel_rke2_stig_rke2_rule_paths | map('dirname'))
+             | selectattr('1', 'in', rhel_rke2_stig_rke2_missing_dirs)
+             | map('first') | list }}
+      ansible.builtin.debug:
+        msg: >-
+          WARNING: audit rules were not written for
+          {{ rhel_rke2_stig_rke2_omitted_paths | join(', ') }} because these
+          directories do not exist:
+          {{ rhel_rke2_stig_rke2_missing_dirs | join(', ') }}. Once RKE2 is
+          installed there, run this role again. If audit is immutable by then,
+          that run stops at the immutable check (it only warns when
+          rhel_rke2_stig_audit_immutable_pending_is_fatal is false) and a
+          reboot loads the rules.
+      register: rhel_rke2_stig_rke2_omitted_warning
+      when: rhel_rke2_stig_rke2_missing_dirs | length > 0
 
 ###########################################################
 # STIG ID: RHEL-09-251015 (EXEMPTION)    Group ID: V-257936

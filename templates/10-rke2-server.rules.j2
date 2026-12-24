@@ -23,10 +23,10 @@
 -w /var/lib/rancher/ -p wa -k k8s_data
 
 ## Audit RKE2 binary execution
-{% for path in rhel_rke2_stig_rke2_exec_paths %}
+{% for path in rhel_rke2_stig_rke2_exec_paths if path | dirname not in rhel_rke2_stig_rke2_missing_dirs %}
 -a always,exit -F path={{ path }} -F perm=x -F auid>=1000 -F auid!=unset -k rke2_exec
 {% endfor %}
-{% for path in rhel_rke2_stig_rke2_binary_watch_paths %}
+{% for path in rhel_rke2_stig_rke2_binary_watch_paths if path | dirname not in rhel_rke2_stig_rke2_missing_dirs %}
 -w {{ path }} -p wa -k rke2_binary
 {% endfor %}
 
@@ -77,7 +77,7 @@
 -w /var/lib/rancher/rke2/server/token -p wa -k k8s_token
 
 ## Audit RKE2 systemd service changes
-{% for path in rhel_rke2_stig_rke2_unit_watch_paths %}
+{% for path in rhel_rke2_stig_rke2_unit_watch_paths if path | dirname not in rhel_rke2_stig_rke2_missing_dirs %}
 -w {{ path }} -p wa -k rke2_service
 {% endfor %}
 
