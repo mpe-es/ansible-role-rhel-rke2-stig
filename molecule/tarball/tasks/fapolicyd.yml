@@ -21,6 +21,16 @@
       - path_rules == expected.fapolicyd_path_rules
     fail_msg: "60-rke2.rules path rules: {{ path_rules }}"
 
+- name: RHEL-09-433016 | Verify 60-rke2.rules holds none of the RKE2 directory rules
+  vars:
+    dir_rules_in_60: >-
+      {{ (fapolicyd_rules_content.content | b64decode).splitlines()
+         | intersect(rhel_rke2_stig_expected_fapolicyd_dir_rules.splitlines()) }}
+  ansible.builtin.assert:
+    that:
+      - dir_rules_in_60 | length == 0
+    fail_msg: "60-rke2.rules holds {{ dir_rules_in_60 }}"
+
 - name: RHEL-09-433016 | Stat the RKE2 directory rules file
   ansible.builtin.stat:
     path: /etc/fapolicyd/rules.d/80-rke2.rules

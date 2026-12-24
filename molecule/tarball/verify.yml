@@ -31,7 +31,7 @@
       failed_when: >-
         tagged_run.rc == 0
         or 'Validate RKE2 install method and tarball prefix' not in tagged_run.stdout
-        or 'rhel_rke2_stig_rke2_install_method must be' not in tagged_run.stderr
+        or 'rhel_rke2_stig_rke2_install_method must be' not in (tagged_run.stdout ~ tagged_run.stderr)
 
 - name: Verify
   hosts: all

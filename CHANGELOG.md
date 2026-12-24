@@ -22,8 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rest of the ruleset still loads. For fapolicyd, `tarball` adds a path allow
   for each of the three RKE2 binaries to `60-rke2.rules`, and the role writes
   `80-rke2.rules` with the installer's four directory allows. The README
-  documents the path allows as an RHEL-09-433016 exception. With `rpm`,
-  `60-rke2.rules` renders as before and the role never writes `80-rke2.rules`.
+  documents the path allows as an RHEL-09-433016 (RHEL-10-200602) exception.
+  With `rpm`, `60-rke2.rules` renders as before and the role never writes
+  `80-rke2.rules`.
 
 ### Changed
 

@@ -132,6 +132,9 @@ rhel_rke2_stig_rke2_install_method: tarball
 rhel_rke2_stig_rke2_tar_prefix: /usr/local   # or /opt/rke2
 ```
 
+An air-gapped install (`INSTALL_RKE2_ARTIFACT_PATH`) is also a tarball install,
+unless `INSTALL_RKE2_METHOD=rpm` is set too.
+
 The installer uses `/usr/local` unless `/usr/local` is a mount point or
 read-only; then it uses `/opt/rke2`. Check which one it chose with
 `ls /usr/local/bin/rke2 /opt/rke2/bin/rke2` and set the prefix to match.
@@ -406,7 +409,7 @@ System Security Officer (ISSO) and documented in the System Security Plan (SSP).
 | [RHEL-09-215045](#rhel-09-215025--rhel-09-215045-nfs-utils-and-gssproxy) | V-257832 | CAT II | gssproxy must not be installed | Dependency of nfs-utils |
 | [RHEL-09-215105](#rhel-09-215105-fips-cryptographic-policy) | V-258241 | CAT I | FIPS systemwide crypto policy | Only if the site sets any value other than `FIPS`, such as `FIPS:AD-SUPPORT` |
 | [RHEL-09-672020](#rhel-09-215105-fips-cryptographic-policy) | V-258236 | CAT I | Crypto policy must not be overridden | Only if the site sets any value other than `FIPS`, such as `FIPS:AD-SUPPORT` |
-| [RHEL-09-433016](#rhel-09-433016-fapolicyd-path-trust-for-tarball-installed-rke2) | V-270180 | CAT II | fapolicy deny-all, permit-by-exception policy | Tarball installs only: the RKE2 binaries are allowed by path, not by trust |
+| [RHEL-09-433016](#rhel-09-433016-fapolicyd-path-trust-for-tarball-installed-rke2) | V-270180 | CAT II | fapolicy deny-all, permit-by-exception policy | Tarball installs only: the RKE2 binaries are allowed by path, not through the trust database |
 
 ---
 
@@ -1279,8 +1282,16 @@ Risk Acceptance: [Authorizing Official Signature and Date]
 #### STIG Requirement
 
 fapolicyd must deny execution by default and allow only authorized programs.
-An RPM-installed program is authorized through the RPM database, which fapolicyd
-trusts by file hash.
+An RPM-installed program is authorized because it is in the trust database,
+which fapolicyd builds from the RPM database. fapolicyd checks the file's size
+or hash against that entry only when `integrity` in `/etc/fapolicyd/fapolicyd.conf`
+is `size`, `ima` or `sha256`. The stock setting on RHEL 9 and RHEL 10 is
+`integrity = none`, which does no integrity checking, and this role does not
+change it.
+
+On RHEL 10, the matching V1R1 rule is RHEL-10-200602 (V-280971), CAT II: "RHEL
+10 must be configured to employ a deny-all, permit-by-exception policy to allow
+the execution of authorized software programs."
 
 #### This Role's Setting
 
@@ -1299,16 +1310,16 @@ an RPM install and are not part of this exception. With `rpm`, neither changes.
 
 #### Justification
 
-A tarball install puts the binaries outside the RPM database, so fapolicyd does
-not trust them. The tarball has no RPM and no fapolicyd trust entry, and every
-Rancher upgrade replaces the binary in place.
+A tarball install puts the binaries outside the RPM database, so they are not
+in the trust database. The tarball has no RPM and no fapolicyd trust entry,
+and every Rancher upgrade replaces the binary in place.
 
 #### Impact Assessment
 
 | Aspect | Assessment |
 |--------|------------|
 | **Risk Level** | Medium |
-| **Attack Vector** | Trust is by path only: whatever file sits at one of the three paths runs, for any subject, with no hash check |
+| **Attack Vector** | Trust is by path only: whatever file sits at one of the three paths runs, for any subject, whether or not it is in the trust database. No `integrity` setting applies to these rules |
 | **Reach** | The stock rules already let a trusted program running as root execute any file (`20-dracut.rules`), and allow any shell script (`72-shell.rules`). These rules therefore decide only when another subject runs the `rke2` binary |
 | **Compensating Controls** | See below |
 
@@ -1316,10 +1327,13 @@ Rancher upgrade replaces the binary in place.
 
 1. **Binary write watch:** the `rke2_binary` audit rule records every write or
    attribute change to `<bin>/rke2`. It has no `auid` filter, so it also records
-   writes by system services
+   writes by system services. It watches `rke2` only, not the two scripts
 2. **Execution audit:** the `rke2_exec` audit rules record each run of the three
    binaries by a login user
-3. **Write access:** the binaries and their directory are writable by root only
+3. **Write access:** the installer lays out every file and directory from the
+   release tarball as `root:root` with no group or other write. The role does not
+   enforce this; verify it with
+   `stat -c '%U:%G %A %n' <bin> <bin>/rke2 <bin>/rke2-killall.sh <bin>/rke2-uninstall.sh`
 4. **AIDE:** with stock `aide.conf`, `/usr` uses the `NORMAL` group, so under
    `/usr/local` AIDE checks content hashes, mode, owner, group, links, ACL,
    SELinux context and xattrs. `/opt` uses `CONTENT`, so under `/opt/rke2` AIDE
@@ -1330,7 +1344,7 @@ Rancher upgrade replaces the binary in place.
 
 | Condition | Action |
 |-----------|--------|
-| **Trust by hash** | Add the three binaries to the fapolicyd trust database (`fapolicyd-cli --file add`, then `fapolicyd-cli --update`), and have the upgrade plan refresh the entries after each upgrade |
+| **Trust database** | Add the three binaries to the fapolicyd trust database (`fapolicyd-cli --file add`, then `fapolicyd-cli --update`), and have the upgrade plan refresh the entries after each upgrade. That adds a hash check only with `integrity = sha256` (or `ima`) |
 | **RPM install** | Install RKE2 from the RPMs, so upgrades keep the RPM database current, and set `rhel_rke2_stig_rke2_install_method: rpm` |
 
 #### Documentation Template for ISSO
@@ -1339,28 +1353,32 @@ Rancher upgrade replaces the binary in place.
 STIG Exception Request
 
 System: [System Name]
-STIG ID: RHEL-09-433016
+STIG ID: RHEL-09-433016 (RHEL 9) or RHEL-10-200602 (RHEL 10)
 Control: fapolicy deny-all, permit-by-exception policy
 
 Operational Requirement: RKE2 is installed from the tarball at [prefix], which
-Rancher-managed upgrades use. The binaries are not in the RPM database, so
-fapolicyd does not trust them, and each upgrade replaces them in place.
+Rancher-managed upgrades use. The binaries are not in the RPM database, so they
+are not in the fapolicyd trust database, and each upgrade replaces them in place.
 
 This Role's Setting: /etc/fapolicyd/rules.d/60-rke2.rules allows execution of
 [prefix]/bin/rke2, rke2-killall.sh and rke2-uninstall.sh by path.
 
 Risk: Trust is by path only. Any file written to those paths runs for any
-subject, with no hash check.
+subject, whether or not it is in the trust database, and no fapolicyd
+integrity setting applies to it.
 
 Compensating Controls:
-- rke2_binary audit watch records every write to the rke2 binary
+- rke2_binary audit watch records every write to the rke2 binary (not the
+  two scripts)
 - rke2_exec audit rules record each run by a login user
-- The binaries are writable by root only
+- The installer lays the binaries out root:root with no group or other write;
+  verified on this system with stat
 - AIDE checks the binaries ([full attributes under /usr/local | content only
   under /opt/rke2])
 
 Remediation Path: Add the binaries to the fapolicyd trust database and refresh
-it after each upgrade, or install RKE2 from the RPMs.
+it after each upgrade (a hash check applies only with integrity = sha256 or
+ima), or install RKE2 from the RPMs.
 
 Risk Acceptance: [ISSO Signature and Date]
 ```
