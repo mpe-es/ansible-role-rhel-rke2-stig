@@ -41,6 +41,32 @@
     - fagenrules_load.rc != 0
   listen: Reload fapolicyd rules
 
+# fagenrules from fapolicyd 1.4.5 does not check the rules, and the daemon
+# crashes on an invalid rule shortly after the reload signal.
+- name: Check that fapolicyd is still running after the rules load
+  ansible.builtin.shell:
+    cmd: sleep 5 && systemctl is-active fapolicyd
+  register: fapolicyd_after_load
+  changed_when: false
+  failed_when: false
+  when:
+    - fapolicyd_active.rc == 0
+    - fagenrules_load.rc == 0
+  listen: Reload fapolicyd rules
+
+- name: Fail if fapolicyd stopped after the rules load
+  ansible.builtin.fail:
+    msg: >-
+      fapolicyd is not running ({{ fapolicyd_after_load.stdout }}) after
+      `fagenrules --load` exited 0: a rule in /etc/fapolicyd/rules.d is probably
+      invalid. See `journalctl -u fapolicyd`.
+  register: fapolicyd_after_load_failure
+  ignore_errors: true
+  when:
+    - fapolicyd_after_load is not skipped
+    - fapolicyd_after_load.stdout != 'active'
+  listen: Reload fapolicyd rules
+
 ###############################################################################
 # auditd Handlers - Audit Rules
 ###############################################################################
@@ -330,6 +356,7 @@
   vars:
     handler_results:
       fagenrules --load: "{{ fagenrules_load_failure | default({}) }}"
+      fapolicyd not running after the load: "{{ fapolicyd_after_load_failure | default({}) }}"
       augenrules --load: "{{ augenrules_load | default({}) }}"
       audit immutable, reboot pending: "{{ audit_immutable_pending | default({}) }}"
       audit load stopped before -e 2: "{{ audit_load_incomplete | default({}) }}"

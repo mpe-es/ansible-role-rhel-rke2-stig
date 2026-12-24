@@ -146,6 +146,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   under `/etc/fapolicyd` at each boot, so the first run after a reboot changed
   `60-rke2.rules`, and `80-rke2.rules` with `tarball`, and reloaded fapolicyd.
   The role now writes both as `root:fapolicyd`, like the package's own rules.
+- A fapolicyd rules load that killed the daemon was reported as a success, for
+  both install methods (#98). On RHEL 9, `fagenrules` from fapolicyd 1.4.5 does
+  not check the rules: with an invalid rule in `rules.d`, `fagenrules --load`
+  exits 0 and fapolicyd crashes shortly after it reloads. After a load that
+  exits 0, a handler now waits five seconds and, unless
+  `systemctl is-active fapolicyd` reports `active`, prints the error and has the
+  last handler fail the play.
 - Running the role in check mode with the `audit` tag failed at the report of
   delegated audit rules (#98): the delegation command is skipped in check mode,
   so its output is empty. The report is now skipped with it.
