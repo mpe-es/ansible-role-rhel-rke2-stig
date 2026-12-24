@@ -1,0 +1,79 @@
+---
+###############################################################################
+# Filename: molecule/tarball/verify.yml
+# Role: ansible-role-rhel-rke2-stig
+# Summary: Verify the audit rules and data directories for a tarball install
+# Last Updated: 24 Dec 2026
+# Classification: UNCLASSIFIED
+###############################################################################
+- name: Verify validation under tag selection
+  hosts: tarball-usr-local
+  gather_facts: false
+  tasks:
+    - name: Run the role with an invalid method and --tags audit
+      ansible.builtin.command:
+        argv:
+          - ansible-playbook
+          - --inventory
+          - "{{ inventory_dir }}"
+          - --limit
+          - "{{ inventory_hostname }}"
+          - --check
+          - --tags
+          - audit
+          - --extra-vars
+          - rhel_rke2_stig_rke2_install_method=zip
+          - "{{ playbook_dir }}/tags.yml"
+      delegate_to: localhost
+      register: tagged_run
+      changed_when: false
+      failed_when: >-
+        tagged_run.rc == 0
+        or 'Validate RKE2 install method and tarball prefix' not in tagged_run.stdout
+        or 'rhel_rke2_stig_rke2_install_method must be' not in tagged_run.stderr
+
+- name: Verify
+  hosts: all
+  gather_facts: false
+  vars_files:
+    - expected.yml
+  vars:
+    expected: "{{ rhel_rke2_stig_expected[inventory_hostname] }}"
+  tasks:
+    - name: RKE2-AUDIT | Read the RKE2 audit rules file
+      ansible.builtin.slurp:
+        src: /etc/audit/rules.d/10-rke2-server.rules
+      register: rke2_audit_content
+
+    - name: RKE2-AUDIT | Stat the RKE2 audit rules file
+      ansible.builtin.stat:
+        path: /etc/audit/rules.d/10-rke2-server.rules
+      register: rke2_audit_file
+
+    - name: RKE2-AUDIT | Collect the rule lines
+      ansible.builtin.set_fact:
+        rke2_rule_lines: >-
+          {{ (rke2_audit_content.content | b64decode).splitlines()
+             | reject('match', '#') | reject('equalto', '') | list }}
+
+    - name: RKE2-AUDIT | Verify the tarball audit rules for this host
+      ansible.builtin.assert:
+        that:
+          - rke2_rule_lines | select('search', '-k rke2_(exec|binary|service)$') | list == expected.rke2_rules
+          - "'-w /etc/rancher/ -p wa -k k8s_config' in rke2_rule_lines"
+          - rke2_audit_file.stat.mode == '0640'
+        fail_msg: >-
+          mode {{ rke2_audit_file.stat.mode }}; RKE2 rules
+          {{ rke2_rule_lines | select('search', '-k rke2_(exec|binary|service)$') | list }}
+
+    - name: RKE2-AUDIT | Verify no rule names an rpm or other-prefix path
+      ansible.builtin.assert:
+        that:
+          - rke2_rule_lines | select('search', item | regex_escape) | list | length == 0
+        fail_msg: "A rule line contains {{ item }}"
+      loop: "{{ expected.forbidden }}"
+
+    - name: RKE2-AUDIT | Verify the RKE2 data directories and watched parents
+      ansible.builtin.include_tasks: ../default/tasks/rke2-audit-dirs.yml
+      vars:
+        rke2_expected_data_dirs: "{{ expected.data_dirs }}"

@@ -8,6 +8,9 @@
 # Classification: UNCLASSIFIED
 ###############################################################################
 
+rhel_rke2_stig_rke2_install_method: rpm
+rhel_rke2_stig_rke2_tar_prefix: /usr/local
+
 ###############################################################################
 # fapolicyd Configuration - Application Whitelisting (RHEL-09-433016)
 # Note: These rules SUPPLEMENT the RKE2 RPM-provided rules (80-rke2.rules).

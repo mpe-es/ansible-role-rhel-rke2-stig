@@ -1,0 +1,31 @@
+---
+###############################################################################
+# Filename: molecule/tarball/converge.yml
+# Role: ansible-role-rhel-rke2-stig
+# Summary: Reject invalid install settings, then apply the role for a tarball
+#   install
+# Last Updated: 24 Dec 2026
+# Classification: UNCLASSIFIED
+###############################################################################
+- name: Reject invalid install settings
+  hosts: tarball-usr-local
+  gather_facts: true
+  tasks:
+    - name: Reject each invalid setting
+      ansible.builtin.include_tasks: tasks/reject.yml
+      loop:
+        - {name: method zip, variable: rhel_rke2_stig_rke2_install_method, method: zip, prefix: /usr/local}
+        - {name: relative prefix, variable: rhel_rke2_stig_rke2_tar_prefix, method: tarball, prefix: usr/local}
+        - {name: trailing slash, variable: rhel_rke2_stig_rke2_tar_prefix, method: tarball, prefix: /usr/local/}
+        - {name: space in prefix, variable: rhel_rke2_stig_rke2_tar_prefix, method: tarball, prefix: /opt/rke2 x}
+        - {name: dot-dot in prefix, variable: rhel_rke2_stig_rke2_tar_prefix, method: tarball, prefix: /opt/../usr}
+        - {name: trailing newline, variable: rhel_rke2_stig_rke2_tar_prefix, method: tarball, prefix: "/opt/rke2\n"}
+      loop_control:
+        loop_var: rhel_rke2_stig_reject_case
+        label: "{{ rhel_rke2_stig_reject_case.name }}"
+
+- name: Converge
+  hosts: all
+  gather_facts: true
+  roles:
+    - ansible-role-rhel-rke2-stig

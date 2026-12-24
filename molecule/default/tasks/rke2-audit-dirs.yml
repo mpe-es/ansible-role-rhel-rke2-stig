@@ -1,0 +1,63 @@
+---
+###############################################################################
+# Filename: molecule/default/tasks/rke2-audit-dirs.yml
+# Role: ansible-role-rhel-rke2-stig
+# Summary: Verify the RKE2 data directories and that every path the RKE2 audit
+#   rules watch has an existing parent directory
+# Last Updated: 24 Dec 2026
+# Classification: UNCLASSIFIED
+###############################################################################
+- name: RKE2-AUDIT | Read the RKE2 audit rules file
+  ansible.builtin.slurp:
+    src: /etc/audit/rules.d/10-rke2-server.rules
+  register: rke2_audit_dirs_content
+
+- name: RKE2-AUDIT | Collect the rule lines
+  ansible.builtin.set_fact:
+    rke2_rule_lines: >-
+      {{ (rke2_audit_dirs_content.content | b64decode).splitlines()
+         | reject('match', '#') | reject('equalto', '') | list }}
+
+- name: RKE2-AUDIT | Stat the RKE2 data directories
+  ansible.builtin.stat:
+    path: "{{ item.path }}"
+    follow: false
+    get_checksum: false
+    get_attributes: false
+    get_mime: false
+  loop: "{{ rke2_expected_data_dirs }}"
+  register: rke2_data_dirs
+
+- name: RKE2-AUDIT | Verify the RKE2 data directories
+  ansible.builtin.assert:
+    that:
+      - item.stat.isdir | default(false)
+      - item.stat.mode == item.item.mode
+      - item.stat.pw_name == 'root'
+      - item.stat.gr_name == 'root'
+    fail_msg: "{{ item.item.path }}: {{ item.stat }}"
+  loop: "{{ rke2_data_dirs.results }}"
+  loop_control:
+    label: "{{ item.item.path }}"
+
+- name: RKE2-AUDIT | Stat the parent directory of every watched path
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    follow: true
+    get_checksum: false
+    get_attributes: false
+    get_mime: false
+  loop: >-
+    {{ rke2_rule_lines | select('search', '^-w |path=')
+       | map('regex_replace', '^-w (\S+).*$|^.*path=(\S+).*$', '\1\2')
+       | map('regex_replace', '/+$', '') | map('dirname') | unique | list }}
+  register: rke2_rule_parents
+
+- name: RKE2-AUDIT | Verify every watched path has an existing parent directory
+  ansible.builtin.assert:
+    that:
+      - item.stat.isdir | default(false)
+    fail_msg: "{{ item.item }} does not exist"
+  loop: "{{ rke2_rule_parents.results }}"
+  loop_control:
+    label: "{{ item.item }}"

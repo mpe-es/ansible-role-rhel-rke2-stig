@@ -1,0 +1,80 @@
+---
+###############################################################################
+# Filename: molecule/tarball/molecule.yml
+# Role: ansible-role-rhel-rke2-stig
+# Summary: Molecule test configuration for tarball-installed RKE2
+# Last Updated: 24 Dec 2026
+# Classification: UNCLASSIFIED
+###############################################################################
+dependency:
+  name: galaxy
+  options:
+    requirements-file: "${MOLECULE_SCENARIO_DIRECTORY}/../default/requirements.yml"
+    role-file: "${MOLECULE_SCENARIO_DIRECTORY}/../default/requirements.yml"
+
+driver:
+  name: podman
+
+platforms:
+  - name: tarball-usr-local
+    image: quay.io/rockylinux/rockylinux:9-ubi-init@sha256:92924525c5f704fdc62ad5c5b935e1ed2f48bd99e800d1f9492d9fe43fa9eb57
+    pre_build_image: true
+    privileged: true
+    command: /usr/sbin/init
+    systemd: "always"
+    capabilities:
+      - SYS_ADMIN
+      - AUDIT_WRITE
+      - AUDIT_CONTROL
+  - name: tarball-opt-rke2
+    image: quay.io/rockylinux/rockylinux:9-ubi-init@sha256:92924525c5f704fdc62ad5c5b935e1ed2f48bd99e800d1f9492d9fe43fa9eb57
+    pre_build_image: true
+    privileged: true
+    command: /usr/sbin/init
+    systemd: "always"
+    capabilities:
+      - SYS_ADMIN
+      - AUDIT_WRITE
+      - AUDIT_CONTROL
+
+provisioner:
+  name: ansible
+  playbooks:
+    prepare: prepare.yml
+    converge: converge.yml
+    verify: verify.yml
+  inventory:
+    host_vars:
+      tarball-usr-local:
+        ansible_python_interpreter: /usr/bin/python3
+        rhel_rke2_stig_rke2_install_method: tarball
+      tarball-opt-rke2:
+        ansible_python_interpreter: /usr/bin/python3
+        rhel_rke2_stig_rke2_install_method: tarball
+        rhel_rke2_stig_rke2_tar_prefix: /opt/rke2
+  env:
+    ANSIBLE_ROLES_PATH: "${MOLECULE_PROJECT_DIRECTORY}/.."
+  config_options:
+    defaults:
+      callbacks_enabled: profile_tasks
+      gathering: smart
+      fact_caching: jsonfile
+      fact_caching_connection: /tmp/ansible_facts
+    ssh_connection:
+      pipelining: true
+
+verifier:
+  name: ansible
+
+scenario:
+  name: tarball
+  test_sequence:
+    - dependency
+    - destroy
+    - syntax
+    - create
+    - prepare
+    - converge
+    - idempotence
+    - verify
+    - destroy

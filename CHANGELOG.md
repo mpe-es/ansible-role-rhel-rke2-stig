@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `rhel_rke2_stig_rke2_install_method` (`rpm` or `tarball`) and
+  `rhel_rke2_stig_rke2_tar_prefix` (default `/usr/local`) support RKE2 installed
+  from the tarball (#98). With `tarball`, the RKE2 audit rules watch the
+  binaries, units and env files where the installer puts them for that prefix,
+  plus `/etc/systemd/system/rke2-*.service`. A new `rke2_binary` watch records
+  any write to the `rke2` binary. Any other method, or a prefix that is not a
+  normalized absolute path, fails before the role changes the host. With `rpm`,
+  the default, `10-rke2-server.rules` renders byte for byte as before. A
+  `tarball` Molecule scenario covers both prefixes and runs in CI.
+
 ### Changed
 
 - **BREAKING:** `rhel_rke2_stig_crypto_policy` now defaults to `FIPS` instead of
@@ -89,6 +101,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README and CONTRIBUTING install the toolchain from the hash-pinned lock
   (`--require-hashes`); the README's unpinned `pip install pre-commit` and
   `pip install molecule ... ansible-lint yamllint` instructions are replaced.
+
+### Fixed
+
+- The audit load stopped part way when the role ran before RKE2 first started,
+  for both install methods (#98). `10-rke2-server.rules` watches paths under
+  `/var/lib/rancher/rke2/server`, `agent/etc` and `agent/containerd`, which do
+  not exist until then, so `augenrules` dropped every later rule and `-e 2`.
+  The role now creates `/var/lib/rancher/rke2` and those data directories when
+  they are absent, and never changes one that exists.
 
 ### Security
 

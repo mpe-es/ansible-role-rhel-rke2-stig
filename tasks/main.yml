@@ -26,6 +26,29 @@
   tags:
     - always
 
+- name: Validate RKE2 install method and tarball prefix
+  ansible.builtin.assert:
+    that:
+      - rhel_rke2_stig_rke2_install_method in rhel_rke2_stig_rke2_install_methods
+      - >-
+        rhel_rke2_stig_rke2_install_method != 'tarball'
+        or (rhel_rke2_stig_rke2_tar_prefix is string
+            and rhel_rke2_stig_rke2_tar_prefix is regex('^(/[A-Za-z0-9._-]+)+\Z')
+            and rhel_rke2_stig_rke2_tar_prefix == rhel_rke2_stig_rke2_tar_prefix | normpath)
+    fail_msg: >-
+      {% if rhel_rke2_stig_rke2_install_method not in rhel_rke2_stig_rke2_install_methods %}
+      rhel_rke2_stig_rke2_install_method must be one of
+      {{ rhel_rke2_stig_rke2_install_methods | join(', ') }}, not
+      {{ rhel_rke2_stig_rke2_install_method | to_json }}.
+      {% else %}
+      rhel_rke2_stig_rke2_tar_prefix must be an absolute path of [A-Za-z0-9._-]
+      components with no trailing slash, '.' or '..', not
+      {{ rhel_rke2_stig_rke2_tar_prefix | to_json }}.
+      {% endif %}
+    quiet: true
+  tags:
+    - always
+
 - name: Load version-specific STIG dataset (audit rules, kernel blacklist)
   ansible.builtin.include_vars: "{{ role_path }}/vars/rhel{{ ansible_distribution_major_version }}.yml"
   tags:
@@ -1203,9 +1226,39 @@
 #   Audits RKE2 binaries, config, PKI, container runtime, network changes.
 # Severity: CAT II
 ###########################################################
+- name: RKE2-AUDIT | Create the RKE2 data directories the audit rules watch
+  tags:
+    - rke2
+    - audit
+    - CAT II
+  block:
+    - name: RKE2-AUDIT | Stat the RKE2 data directories
+      ansible.builtin.stat:
+        path: "{{ item.path }}"
+        follow: false
+        get_checksum: false
+        get_attributes: false
+        get_mime: false
+      loop: "{{ rhel_rke2_stig_rke2_data_dirs }}"
+      loop_control:
+        label: "{{ item.path }}"
+      register: rhel_rke2_stig_rke2_data_dir_stat
+
+    - name: RKE2-AUDIT | Create the missing RKE2 data directories
+      ansible.builtin.file:
+        path: "{{ item.item.path }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "{{ item.item.mode }}"
+      loop: "{{ rhel_rke2_stig_rke2_data_dir_stat.results }}"
+      loop_control:
+        label: "{{ item.item.path }}"
+      when: not item.stat.exists
+
 - name: RKE2-AUDIT | Deploy RKE2-specific audit rules
-  ansible.builtin.copy:
-    src: 10-rke2-server.rules
+  ansible.builtin.template:
+    src: 10-rke2-server.rules.j2
     dest: /etc/audit/rules.d/10-rke2-server.rules
     owner: root
     group: root

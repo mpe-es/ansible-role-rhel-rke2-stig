@@ -1,0 +1,58 @@
+---
+###############################################################################
+# Filename: molecule/tarball/expected.yml
+# Role: ansible-role-rhel-rke2-stig
+# Summary: Expected tarball install layout and audit rules per test host
+# Last Updated: 24 Dec 2026
+# Classification: UNCLASSIFIED
+###############################################################################
+rhel_rke2_stig_expected:
+  tarball-usr-local:
+    install_dirs:
+      - /usr/local/lib/systemd/system
+    rke2_rules:
+      - "-a always,exit -F path=/usr/local/bin/rke2 -F perm=x -F auid>=1000 -F auid!=unset -k rke2_exec"
+      - "-a always,exit -F path=/usr/local/bin/rke2-killall.sh -F perm=x -F auid>=1000 -F auid!=unset -k rke2_exec"
+      - "-a always,exit -F path=/usr/local/bin/rke2-uninstall.sh -F perm=x -F auid>=1000 -F auid!=unset -k rke2_exec"
+      - "-w /usr/local/bin/rke2 -p wa -k rke2_binary"
+      - "-w /usr/local/lib/systemd/system/rke2-server.service -p wa -k rke2_service"
+      - "-w /usr/local/lib/systemd/system/rke2-agent.service -p wa -k rke2_service"
+      - "-w /etc/systemd/system/rke2-server.service -p wa -k rke2_service"
+      - "-w /etc/systemd/system/rke2-agent.service -p wa -k rke2_service"
+      - "-w /usr/local/lib/systemd/system/rke2-server.env -p wa -k rke2_service"
+      - "-w /usr/local/lib/systemd/system/rke2-agent.env -p wa -k rke2_service"
+    forbidden:
+      - /usr/bin/rke2
+      - /usr/lib/systemd/system/rke2-
+      - .service.env
+    data_dirs:
+      - {path: /var/lib/rancher/rke2, mode: '0755'}
+      - {path: /var/lib/rancher/rke2/server, mode: '0700'}
+      - {path: /var/lib/rancher/rke2/agent, mode: '0700'}
+      - {path: /var/lib/rancher/rke2/agent/etc, mode: '0700'}
+      - {path: /var/lib/rancher/rke2/agent/containerd, mode: '0700'}
+  tarball-opt-rke2:
+    install_dirs:
+      - /opt/rke2/bin
+      - /opt/rke2/lib/systemd/system
+    rke2_rules:
+      - "-a always,exit -F path=/opt/rke2/bin/rke2 -F perm=x -F auid>=1000 -F auid!=unset -k rke2_exec"
+      - "-a always,exit -F path=/opt/rke2/bin/rke2-killall.sh -F perm=x -F auid>=1000 -F auid!=unset -k rke2_exec"
+      - "-a always,exit -F path=/opt/rke2/bin/rke2-uninstall.sh -F perm=x -F auid>=1000 -F auid!=unset -k rke2_exec"
+      - "-w /opt/rke2/bin/rke2 -p wa -k rke2_binary"
+      - "-w /etc/systemd/system/rke2-server.service -p wa -k rke2_service"
+      - "-w /etc/systemd/system/rke2-agent.service -p wa -k rke2_service"
+      - "-w /opt/rke2/lib/systemd/system/rke2-server.env -p wa -k rke2_service"
+      - "-w /opt/rke2/lib/systemd/system/rke2-agent.env -p wa -k rke2_service"
+    forbidden:
+      - /usr/bin/rke2
+      - /usr/local/bin/rke2
+      - /usr/local/lib/systemd
+      - /usr/lib/systemd/system/rke2-
+      - .service.env
+    data_dirs:
+      - {path: /var/lib/rancher/rke2, mode: '0755'}
+      - {path: /var/lib/rancher/rke2/server, mode: '0700'}
+      - {path: /var/lib/rancher/rke2/agent, mode: '0755'}
+      - {path: /var/lib/rancher/rke2/agent/etc, mode: '0700'}
+      - {path: /var/lib/rancher/rke2/agent/containerd, mode: '0700'}

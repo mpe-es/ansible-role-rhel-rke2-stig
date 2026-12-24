@@ -2,11 +2,12 @@
 ###############################################################################
 # Filename: vars/main.yml
 # Role: ansible-role-rhel-rke2-stig
-# Summary: Internal constants shared across every supported RHEL-family version.
+# Summary: Internal constants and derived RKE2 paths shared across every
+#   supported RHEL-family version.
 #   Version-varying STIG data (audit rules + kernel module blacklist) lives in
 #   vars/rhel9.yml and vars/rhel10.yml and is loaded by tasks/main.yml based on
 #   ansible_distribution_major_version. Auto-loaded by Ansible for all hosts.
-# Last Updated: 21 Jun 2026
+# Last Updated: 24 Dec 2026
 # Classification: UNCLASSIFIED
 ###############################################################################
 
@@ -15,3 +16,46 @@
 rhel_rke2_stig_supported_majors:
   - "9"
   - "10"
+
+rhel_rke2_stig_rke2_install_methods:
+  - rpm
+  - tarball
+
+rhel_rke2_stig_rke2_bin_dir: >-
+  {{ rhel_rke2_stig_rke2_tar_prefix ~ '/bin'
+     if rhel_rke2_stig_rke2_install_method == 'tarball' else '/usr/bin' }}
+rhel_rke2_stig_rke2_tar_env_dir: "{{ rhel_rke2_stig_rke2_tar_prefix }}/lib/systemd/system"
+rhel_rke2_stig_rke2_tar_unit_dir: >-
+  {{ rhel_rke2_stig_rke2_tar_env_dir
+     if rhel_rke2_stig_rke2_tar_prefix == '/usr/local' else '/etc/systemd/system' }}
+
+rhel_rke2_stig_rke2_exec_paths:
+  - "{{ rhel_rke2_stig_rke2_bin_dir }}/rke2"
+  - "{{ rhel_rke2_stig_rke2_bin_dir }}/rke2-killall.sh"
+  - "{{ rhel_rke2_stig_rke2_bin_dir }}/rke2-uninstall.sh"
+rhel_rke2_stig_rke2_binary_watch_paths: >-
+  {{ [rhel_rke2_stig_rke2_bin_dir ~ '/rke2']
+     if rhel_rke2_stig_rke2_install_method == 'tarball' else [] }}
+
+rhel_rke2_stig_rke2_rpm_unit_watch_paths:
+  - /etc/systemd/system/rke2-server.service
+  - /etc/systemd/system/rke2-server.service.env
+  - /usr/lib/systemd/system/rke2-server.service
+rhel_rke2_stig_rke2_tar_unit_watch_paths: >-
+  {{ [rhel_rke2_stig_rke2_tar_unit_dir ~ '/rke2-server.service',
+      rhel_rke2_stig_rke2_tar_unit_dir ~ '/rke2-agent.service',
+      '/etc/systemd/system/rke2-server.service',
+      '/etc/systemd/system/rke2-agent.service',
+      rhel_rke2_stig_rke2_tar_env_dir ~ '/rke2-server.env',
+      rhel_rke2_stig_rke2_tar_env_dir ~ '/rke2-agent.env'] | unique }}
+rhel_rke2_stig_rke2_unit_watch_paths: >-
+  {{ rhel_rke2_stig_rke2_tar_unit_watch_paths
+     if rhel_rke2_stig_rke2_install_method == 'tarball'
+     else rhel_rke2_stig_rke2_rpm_unit_watch_paths }}
+
+rhel_rke2_stig_rke2_data_dirs:
+  - {path: /var/lib/rancher/rke2, mode: '0755'}
+  - {path: /var/lib/rancher/rke2/server, mode: '0700'}
+  - {path: /var/lib/rancher/rke2/agent, mode: '0700'}
+  - {path: /var/lib/rancher/rke2/agent/etc, mode: '0700'}
+  - {path: /var/lib/rancher/rke2/agent/containerd, mode: '0700'}

@@ -216,7 +216,7 @@ Molecule tests require Podman (not Docker) on RHEL:
 sudo dnf install -y podman
 
 # Run full test suite
-molecule test
+molecule test --all
 
 # Development workflow (faster iteration)
 molecule converge   # Create and apply role
@@ -246,7 +246,7 @@ molecule destroy    # Clean up
 4. **Test your changes**:
    ```bash
    pre-commit run --all-files
-   molecule test
+   molecule test --all
    ```
 5. **Commit** with a descriptive message:
    ```bash

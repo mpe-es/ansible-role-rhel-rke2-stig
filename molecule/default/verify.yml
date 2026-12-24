@@ -523,6 +523,28 @@
         fail_msg: "RKE2 audit rules file has incorrect permissions"
         success_msg: "RKE2 audit rules file permissions are correct (0640)"
 
+    - name: RKE2-AUDIT | Checksum the RKE2 audit rules file
+      ansible.builtin.stat:
+        path: /etc/audit/rules.d/10-rke2-server.rules
+        checksum_algorithm: sha256
+      register: rke2_audit_checksum
+
+    - name: RKE2-AUDIT | rpm render matches the pre-#98 file
+      ansible.builtin.assert:
+        that:
+          - rke2_audit_checksum.stat.checksum == 'b5b5ae2438e1f0e98a978c3fe90ab6158054bcf7198387aa83fa35b0d1fe2150'
+        fail_msg: "10-rke2-server.rules differs from the rpm file (sha256 {{ rke2_audit_checksum.stat.checksum }})"
+
+    - name: RKE2-AUDIT | Verify the RKE2 data directories and watched parents
+      ansible.builtin.include_tasks: tasks/rke2-audit-dirs.yml
+      vars:
+        rke2_expected_data_dirs:
+          - {path: /var/lib/rancher/rke2, mode: '0755'}
+          - {path: /var/lib/rancher/rke2/server, mode: '0700'}
+          - {path: /var/lib/rancher/rke2/agent, mode: '0700'}
+          - {path: /var/lib/rancher/rke2/agent/etc, mode: '0700'}
+          - {path: /var/lib/rancher/rke2/agent/containerd, mode: '0700'}
+
     ###########################################################
     # RHEL-09-251015: Verify firewalld is disabled
     # Note: In containers, systemd may not be fully functional. We verify

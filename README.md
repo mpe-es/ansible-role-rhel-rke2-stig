@@ -73,8 +73,9 @@ STIG-required configurations and are not typically modified:
 | `rhel_rke2_stig_audit_rules` | Audit rule definitions with STIG metadata (RHEL 9 and RHEL 10 each ship 50 rules, mapped to their version's STIG IDs) |
 | `rhel_rke2_stig_blacklist_modules` | List of 8 kernel modules to blacklist |
 
-`vars/main.yml` holds only the shared constant `rhel_rke2_stig_supported_majors`
-(`["9", "10"]`).
+`vars/main.yml` holds the shared constant `rhel_rke2_stig_supported_majors`
+(`["9", "10"]`) and the RKE2 paths derived from the install method (see
+[Tarball-installed RKE2](#tarball-installed-rke2)).
 
 ### Default Variables (defaults/main.yml)
 
@@ -83,6 +84,8 @@ inline documentation is in `defaults/main.yml`; the most commonly adjusted:
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
+| `rhel_rke2_stig_rke2_install_method` | `rpm` | How RKE2 was installed: `rpm` or `tarball` (see [Tarball-installed RKE2](#tarball-installed-rke2)) |
+| `rhel_rke2_stig_rke2_tar_prefix` | `/usr/local` | Tarball install prefix, `/usr/local` or `/opt/rke2`; ignored for `rpm` |
 | `rhel_rke2_stig_crypto_policy` | `FIPS` | System-wide crypto policy; AD-joined sites may need `FIPS:AD-SUPPORT` (see [RHEL-09-215105](#rhel-09-215105-fips-cryptographic-policy)) |
 | `rhel_rke2_stig_rp_filter_all` | `"2"` | RHEL 10 only: `net.ipv4.conf.all.rp_filter` (loose by default; STIG strict is `"1"`) |
 | `rhel_rke2_stig_ipv6_enabled` | `false` | RHEL 10 only: enable IPv6 forwarding as a dual-stack RKE2 exemption |
@@ -118,6 +121,50 @@ Entries already in the database for now-excluded paths otherwise report as
 `REMOVED` on the next check. The role warns but does not do this: a valid baseline
 must capture the final state of a specific deployed node, which is not knowable at
 role-apply or image-bake time.
+
+### Tarball-installed RKE2
+
+The role assumes RKE2 was installed from the RPMs. For a tarball install
+(`INSTALL_RKE2_METHOD=tar`, the method Rancher-managed upgrades use), set:
+
+```yaml
+rhel_rke2_stig_rke2_install_method: tarball
+rhel_rke2_stig_rke2_tar_prefix: /usr/local   # or /opt/rke2
+```
+
+The installer uses `/usr/local` unless `/usr/local` is a mount point or
+read-only; then it uses `/opt/rke2`. Check which one it chose with
+`ls /usr/local/bin/rke2 /opt/rke2/bin/rke2` and set the prefix to match.
+
+The RKE2 audit rules in `/etc/audit/rules.d/10-rke2-server.rules` then follow
+the install:
+
+| Rule | `/usr/local` | `/opt/rke2` |
+|------|--------------|-------------|
+| `rke2_exec`: `rke2`, `rke2-killall.sh`, `rke2-uninstall.sh` | `/usr/local/bin/` | `/opt/rke2/bin/` |
+| `rke2_binary`: write watch on `rke2` | `/usr/local/bin/rke2` | `/opt/rke2/bin/rke2` |
+| `rke2_service`: `rke2-server.service`, `rke2-agent.service` | `/usr/local/lib/systemd/system/` and `/etc/systemd/system/` | `/etc/systemd/system/` |
+| `rke2_service`: `rke2-server.env`, `rke2-agent.env` | `/usr/local/lib/systemd/system/` | `/opt/rke2/lib/systemd/system/` |
+
+The `/etc/systemd/system/` units are watched for both prefixes because a unit
+there overrides the installed one. The `rke2_binary` watch has no `auid` filter,
+so it also records a binary replaced by an upgrade running as a system service.
+
+Play order:
+
+1. Install RKE2 by tarball without starting it.
+2. Run this role.
+3. Start `rke2-server` or `rke2-agent`.
+
+Switching an existing host from `rpm` to `tarball` changes
+`10-rke2-server.rules`. Where audit is already immutable (`-e 2`), the new rules
+load only at the next reboot. The role then fails with a reboot message, or
+warns if `rhel_rke2_stig_audit_immutable_pending_is_fatal` is `false`.
+
+Every Rancher upgrade replaces the `rke2` binary, and AIDE reports it. Confirm
+the change came from the upgrade with `ausearch -k rke2_binary`, then re-baseline
+AIDE (`aide --init && mv -f /var/lib/aide/aide.db.new.gz /var/lib/aide/aide.db.gz`).
+The binary is never excluded from AIDE.
 
 ### Expected SCAP failures: cron permissions
 
@@ -309,8 +356,21 @@ requirements but are necessary for Kubernetes operation:
 | STIG Override | `/etc/sysctl.d/99-zzz-rke2-stig-override.conf` | Override STIG base conflicts |
 | NetworkManager | `/etc/NetworkManager/conf.d/rke2-canal.conf` | Ignore CNI interfaces |
 | RKE2 Audit Rules | `/etc/audit/rules.d/10-rke2-server.rules` | Audit K8s components |
+| RKE2 Data Directories | `/var/lib/rancher/rke2` and its `server`, `agent`, `agent/etc`, `agent/containerd` | Parents the RKE2 audit watches need |
 | fapolicyd Rules | `/etc/fapolicyd/rules.d/60-rke2.rules` | Whitelist storage paths |
 | Firewalld | Service disabled and masked | RKE2 uses iptables directly |
+
+The role creates the RKE2 data directories when they are absent, for both
+install methods: `/var/lib/rancher/rke2` (`0755`) and its `server`, `agent`,
+`agent/etc` and `agent/containerd` (`0700`), all `root:root`. A directory that
+already exists keeps its mode and owner. Without them, on a host where RKE2 has
+never started, `augenrules` stops at the first watch beneath a missing
+directory and drops every rule after it, `-e 2` included.
+
+After `rke2-uninstall.sh`, run the role again or remove
+`/etc/audit/rules.d/10-rke2-server.rules`. The uninstall removes the data
+directories those rules need, so the next audit load would stop at the first
+of them.
 
 ## STIG Exemptions Required
 
@@ -1280,7 +1340,7 @@ This role is tested using Molecule with Podman:
 python -m pip install --require-hashes -r requirements.txt
 
 # Run full test suite
-molecule test
+molecule test --all
 
 # Run converge only (apply role)
 molecule converge

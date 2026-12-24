@@ -1,0 +1,25 @@
+---
+###############################################################################
+# Filename: molecule/tarball/prepare.yml
+# Role: ansible-role-rhel-rke2-stig
+# Summary: Prepare test containers for tarball-installed RKE2
+# Last Updated: 24 Dec 2026
+# Classification: UNCLASSIFIED
+###############################################################################
+- name: Prepare
+  ansible.builtin.import_playbook: ../default/prepare.yml
+
+- name: Pre-create an RKE2 data directory with a non-default mode
+  hosts: tarball-opt-rke2
+  gather_facts: false
+  tasks:
+    - name: Create the agent directory as 0755
+      ansible.builtin.file:
+        path: /var/lib/rancher/rke2/agent
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+- name: Lay out the tarball install
+  ansible.builtin.import_playbook: install-layout.yml

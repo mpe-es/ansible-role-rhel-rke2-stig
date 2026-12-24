@@ -1,0 +1,13 @@
+---
+###############################################################################
+# Filename: molecule/tarball/tags.yml
+# Role: ansible-role-rhel-rke2-stig
+# Summary: Apply the role alone, for runs that select tags
+# Last Updated: 24 Dec 2026
+# Classification: UNCLASSIFIED
+###############################################################################
+- name: Apply the role
+  hosts: all
+  gather_facts: true
+  roles:
+    - ansible-role-rhel-rke2-stig
