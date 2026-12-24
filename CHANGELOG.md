@@ -9,6 +9,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **BREAKING:** `rhel_rke2_stig_crypto_policy` now defaults to `FIPS` instead of
+  `FIPS:AD-SUPPORT`, on RHEL 9 and RHEL 10. RHEL 9 STIG V2R10 dropped the note
+  that accepted FIPS subpolicies, so any value other than `FIPS` is a CAT I
+  finding (RHEL-09-215105). A subpolicy also breaks the back-end links that
+  RHEL-09-672020 (CAT I) checks. Plain `FIPS` removes the AES-SHA1 Kerberos encryption
+  types. Sites that need them for Active Directory must set
+  `rhel_rke2_stig_crypto_policy: "FIPS:AD-SUPPORT"` before upgrading and document
+  the exception; the README has a template.
+- Updated the RHEL 9 baseline from STIG V2R8 to V2R10 (#99). Eleven audit rules
+  follow DISA's rewritten text (RHEL-09-654100, 654120, and 654215 through
+  654255). The recursive `/etc/sudoers.d/` watch stays alongside the new
+  RHEL-09-654220 rules, which do not record a `chmod` or a non-creating write to
+  a file already in that directory. The `/var/log/faillock` and
+  `/var/log/lastlog` watches stay for the same reason: the new `auid` filter on
+  RHEL-09-654250 and 654255 drops writes made before a login session has an
+  `auid`, failed logins included. On a node whose audit configuration is
+  already immutable (`-e 2`), the new rules need a reboot, and the role fails
+  with that message unless `rhel_rke2_stig_audit_immutable_pending_is_fatal` is
+  `false`.
+- The crypto policy task now runs when either the applied or the configured policy
+  differs from the requested one. It previously compared only the applied policy
+  and could skip a host whose `update-crypto-policies --show` still failed the
+  STIG check.
+- The audit delegation helper treats `auid!=unset`, `auid!=-1` and
+  `auid!=4294967295` as the same filter, so an equivalent base-profile rule no
+  longer causes a duplicate that aborts the audit load.
+- Corrected the Group IDs cited for RHEL-09-213040 (V-257803) and
+  RHEL-09-213080 (V-257811), and the README's description of `AD-SUPPORT`: it
+  enables AES-SHA1 Kerberos encryption types, not RC4.
 - `requirements.yml` pins collections exactly (`ansible.posix` 2.2.2,
   `community.general` 14.0.1, the versions the old `>=` ranges resolved to),
   and Renovate's `ansible-galaxy` manager keeps them and the Molecule

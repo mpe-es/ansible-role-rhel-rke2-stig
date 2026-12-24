@@ -14,6 +14,11 @@ accurate compliance assessments.
 > **Note:** This analysis is based on the SCAP content from the package version
 > listed above. When the `scap-security-guide` package is updated, this analysis
 > must be re-evaluated against the new data stream content.
+>
+> **Retired since V2R7:** RHEL-09-255130 (SSH compression) in V2R9, and
+> RHEL-09-215030 (ypserv) and RHEL-09-215065 (quagga) in V2R10. The manual
+> checks for the last two are removed below. The rest of this analysis still
+> reflects V2R7.
 
 ### Summary
 
@@ -21,7 +26,7 @@ accurate compliance assessments.
 |--------|-------|
 | V2R7 STIG Rules | 446 |
 | OpenSCAP Rules | 447 |
-| Scanner Gaps (missing from OpenSCAP) | 8 |
+| Scanner Gaps (missing from OpenSCAP) | 8 (6 still in V2R10) |
 | False Positives (deprecated rules in OpenSCAP) | 4 |
 | Phantom IDs (in OpenSCAP, never existed in DISA STIG) | 5 |
 
@@ -66,15 +71,14 @@ fi
 
 # Verify backend symlinks point to correct policy location
 echo "Checking crypto backend symlinks..."
-current_policy=$(update-crypto-policies --show)
-expected_path="/usr/share/crypto-policies/${current_policy}"
+expected_path="/usr/share/crypto-policies/FIPS"
 
 fail_count=0
 for backend in /etc/crypto-policies/back-ends/*.config; do
     if [ -L "$backend" ]; then
         target=$(readlink -f "$backend")
         # nss.config is not a symlink by design
-        if [[ "$backend" != *"nss.config"* ]] && [[ ! "$target" =~ ^/usr/share/crypto-policies/ ]]; then
+        if [[ "$backend" != *"nss.config"* ]] && [[ ! "$target" =~ ^/usr/share/crypto-policies/FIPS/ ]]; then
             echo "[FAIL] $backend -> $target (should point to $expected_path/)"
             ((fail_count++))
         fi
@@ -223,33 +227,6 @@ fi
 
 ---
 
-### RHEL-09-215030 | CAT II | ypserv Package Not Installed
-
-**Title:** RHEL 9 must not have the ypserv package installed.
-
-**Group ID:** V-257829
-
-```bash
-#!/bin/bash
-# RHEL-09-215030 - Verify ypserv is not installed
-# Severity: CAT II (Medium)
-
-echo "=== RHEL-09-215030: ypserv Package Check ==="
-echo ""
-
-if dnf list --installed ypserv &>/dev/null; then
-    echo "[FAIL] ypserv package is installed"
-    echo ""
-    echo "Fix: sudo dnf remove ypserv"
-    exit 1
-else
-    echo "[PASS] ypserv package is not installed"
-    exit 0
-fi
-```
-
----
-
 ### RHEL-09-215035 | CAT II | EPEL Repository Disabled
 
 **Title:** RHEL 9 must not install packages from the Extra Packages for
@@ -293,34 +270,6 @@ fi
 > - AO approval for the exception
 >
 > See the project's `CLAUDE.md` for exception documentation format.
-
----
-
-### RHEL-09-215065 | CAT II | quagga Package Not Installed
-
-**Title:** RHEL 9 must not have the quagga package installed.
-
-**Group ID:** V-257836
-
-```bash
-#!/bin/bash
-# RHEL-09-215065 - Verify quagga is not installed
-# Severity: CAT II (Medium)
-
-echo "=== RHEL-09-215065: quagga Package Check ==="
-echo ""
-
-if dnf list --installed quagga &>/dev/null; then
-    echo "[FAIL] quagga package is installed"
-    echo ""
-    echo "If this is an operational requirement, document with ISSO."
-    echo "Otherwise fix with: sudo dnf remove quagga"
-    exit 1
-else
-    echo "[PASS] quagga package is not installed"
-    exit 0
-fi
-```
 
 ---
 
@@ -419,14 +368,13 @@ check_672020() {
     fi
 
     # Part 2: Verify backend symlinks point to correct policy location
-    current_policy=$(update-crypto-policies --show)
     for backend in /etc/crypto-policies/back-ends/*.config; do
         [ -e "$backend" ] || continue
         # nss.config is not a symlink by design
         [[ "$backend" == *"nss.config"* ]] && continue
         if [ -L "$backend" ]; then
             target=$(readlink -f "$backend")
-            if [[ ! "$target" =~ ^/usr/share/crypto-policies/ ]]; then
+            if [[ ! "$target" =~ ^/usr/share/crypto-policies/FIPS/ ]]; then
                 return 1
             fi
         else
@@ -453,16 +401,8 @@ check_214030() {
     [ -z "$(rpm -Va --noconfig 2>/dev/null | awk '$1 ~ /..5/ && $2 != \"c\"')" ]
 }
 
-check_215030() {
-    ! dnf list --installed ypserv &>/dev/null
-}
-
 check_215035() {
     ! dnf repolist 2>/dev/null | grep -qi epel
-}
-
-check_215065() {
-    ! dnf list --installed quagga &>/dev/null
 }
 
 # CAT III Checks
@@ -478,9 +418,7 @@ run_check "RHEL-09-672020" "CAT I" "Crypto policy not overridden" check_672020
 run_check "RHEL-09-654097" "CAT II" "Cron directories audited" check_654097
 run_check "RHEL-09-654270" "CAT II" "Logon UIDs protected" check_654270
 run_check "RHEL-09-214030" "CAT II" "File hashes match vendor" check_214030
-run_check "RHEL-09-215030" "CAT II" "ypserv not installed" check_215030
 run_check "RHEL-09-215035" "CAT II" "EPEL not enabled" check_215035
-run_check "RHEL-09-215065" "CAT II" "quagga not installed" check_215065
 run_check "RHEL-09-211035" "CAT III" "rngd service active" check_211035
 
 # Summary
@@ -588,6 +526,10 @@ Any findings for these rules should be marked as **false positives**.
 | RHEL-09-412075 | Deprecated in V2R7 | Merged with other controls |
 | RHEL-09-654096 | Deprecated in V2R7 | Superseded by RHEL-09-654097 |
 | RHEL-09-654260 | Deprecated in V2R7 | Merged with other audit controls |
+
+RHEL-09-255130 was retired in V2R9, and RHEL-09-215030 and RHEL-09-215065 in
+V2R10. Treat a finding for any of them from an older scanner baseline the same
+way.
 
 **Handling:** When reviewing OpenSCAP scan results, filter out findings for these
 STIG IDs. Document that these are false positives due to scanner version lag.
