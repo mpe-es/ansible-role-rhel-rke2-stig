@@ -51,21 +51,11 @@ rhel_rke2_stig_crypto_policy_enabled: true
 
 # System-wide cryptographic policy to apply
 # Options:
-#   - FIPS              Pure FIPS 140-3 mode (may break AD/IPA integration)
-#   - FIPS:AD-SUPPORT   FIPS with Active Directory compatibility (RECOMMENDED)
-#   - FIPS:OSPP         FIPS with OSPP (Protection Profile) requirements
-#
-# Default: FIPS:AD-SUPPORT
-#   Enables FIPS 140-3 compliant cryptography while allowing RC4 for Kerberos
-#   authentication with Active Directory. Required for environments using:
-#   - FreeIPA/Red Hat IdM with AD trust
-#   - Direct AD domain membership via SSSD/realmd
-#   - Cross-realm Kerberos with Windows domains
-#
-# Note: Automated scanners (e.g., Nessus) may flag FIPS:AD-SUPPORT as
-#   non-compliant. See README.md STIG Exemptions section for documentation
-#   to provide to assessors explaining the technical nuance.
-rhel_rke2_stig_crypto_policy: "FIPS:AD-SUPPORT"
+#   - FIPS              The only value the RHEL 9 STIG V2R10 check accepts
+#   - FIPS:AD-SUPPORT   Adds the AES-SHA1 Kerberos encryption types Active
+#                       Directory needs. This is a CAT I finding under V2R10 and
+#                       needs a documented exception. See README.md.
+rhel_rke2_stig_crypto_policy: "FIPS"
 
 ###############################################################################
 # SSH Configuration (RHEL-09-255095, RHEL-09-255100)

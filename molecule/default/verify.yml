@@ -147,12 +147,12 @@
       register: crypto_policy_content
       when: crypto_policy_file.stat.exists
 
-    - name: RHEL-09-215105 | Verify crypto policy is FIPS-based
+    - name: RHEL-09-215105 | Verify crypto policy is FIPS
       ansible.builtin.assert:
         that:
           - crypto_policy_file.stat.exists
-          - "'FIPS' in (crypto_policy_content.content | b64decode)"
-        fail_msg: "Crypto policy is not set to a FIPS-based policy"
+          - (crypto_policy_content.content | b64decode | trim) == 'FIPS'
+        fail_msg: "Crypto policy is not set to FIPS"
         success_msg: >-
           Crypto policy is set to:
           {{ crypto_policy_content.content | b64decode | trim }}
@@ -196,6 +196,15 @@
         msg: >-
           Rendered {{ audit_rules_count.stdout }} of
           {{ rhel_rke2_stig_audit_rules | length }} dataset audit rule entries.
+
+    - name: RHEL-09-654220 | Verify the sudoers.d rules and the recursive watch
+      ansible.builtin.command:
+        cmd: grep -Fxq -- "{{ item }}" /etc/audit/rules.d/20-stig.rules
+      loop:
+        - "-a always,exit -F arch=b32 -F path=/etc/sudoers.d -F perm=wa -k identity"
+        - "-a always,exit -F arch=b64 -F path=/etc/sudoers.d -F perm=wa -k identity"
+        - "-w /etc/sudoers.d/ -p wa -k identity"
+      changed_when: false
 
     - name: RHEL-09-654xxx | Verify audit rules file permissions
       ansible.builtin.assert:

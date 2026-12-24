@@ -3,7 +3,7 @@
 [![CI](https://github.com/darkhonor/ansible-role-rhel-rke2-stig/actions/workflows/ci.yml/badge.svg)](https://github.com/darkhonor/ansible-role-rhel-rke2-stig/actions/workflows/ci.yml)
 [![Ansible Galaxy](https://img.shields.io/badge/galaxy-darkhonor.rhel__rke2__stig-blue.svg)](https://galaxy.ansible.com/darkhonor/rhel_rke2_stig)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
-[![RHEL 9 STIG](https://img.shields.io/badge/RHEL%209%20STIG-V2R8-green.svg)](https://public.cyber.mil/stigs/)
+[![RHEL 9 STIG](https://img.shields.io/badge/RHEL%209%20STIG-V2R10-green.svg)](https://public.cyber.mil/stigs/)
 [![RHEL 10 STIG](https://img.shields.io/badge/RHEL%2010%20STIG-V1R1-green.svg)](https://public.cyber.mil/stigs/)
 [![RKE2 STIG](https://img.shields.io/badge/RKE2%20STIG-V2R6-green.svg)](https://public.cyber.mil/stigs/)
 [![Container SRG](https://img.shields.io/badge/Container%20SRG-V2R4-green.svg)](https://public.cyber.mil/stigs/)
@@ -12,13 +12,13 @@ Supplementary Ansible role for enforcing DISA STIG compliance on RHEL 9/10
 systems running RKE2 or K3S Kubernetes distributions.
 
 **Current STIG Baselines:**
-- RHEL 9 V2R8 (Released: 01 Apr 2026)
+- RHEL 9 V2R10 (Released: 30 Sep 2026)
 - RHEL 10 V1R1 (initial release)
 - RKE2 V2R6 (Released: 01 Apr 2026)
 - Container Platform SRG V2R4 (Released: 28 Oct 2025)
 
 The role auto-detects the target's RHEL-family major version and applies the
-matching OS baseline (RHEL 9 V2R8 or RHEL 10 V1R1). See
+matching OS baseline (RHEL 9 V2R10 or RHEL 10 V1R1). See
 [RHEL 10 STIG Support](#rhel-10-stig-support) for the version-gating model and
 the RHEL 9 to RHEL 10 differences.
 
@@ -83,7 +83,7 @@ inline documentation is in `defaults/main.yml`; the most commonly adjusted:
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `rhel_rke2_stig_crypto_policy` | `FIPS:AD-SUPPORT` | System-wide crypto policy for AD/IdP integration (see [RHEL-09-215105](#rhel-09-215105-fips-cryptographic-policy)) |
+| `rhel_rke2_stig_crypto_policy` | `FIPS` | System-wide crypto policy; AD-joined sites may need `FIPS:AD-SUPPORT` (see [RHEL-09-215105](#rhel-09-215105-fips-cryptographic-policy)) |
 | `rhel_rke2_stig_rp_filter_all` | `"2"` | RHEL 10 only: `net.ipv4.conf.all.rp_filter` (loose by default; STIG strict is `"1"`) |
 | `rhel_rke2_stig_ipv6_enabled` | `false` | RHEL 10 only: enable IPv6 forwarding as a dual-stack RKE2 exemption |
 | `rhel_rke2_stig_smartcard_enabled` | `false` | CAC smart card driver (RHEL-09-611160) |
@@ -140,7 +140,7 @@ control. The STIG is the compliance authority; the scanner profile is not.
 
 ## RHEL 10 STIG Support
 
-This role supports both RHEL 9 (DISA STIG V2R8) and RHEL 10 (DISA STIG V1R1),
+This role supports both RHEL 9 (DISA STIG V2R10) and RHEL 10 (DISA STIG V1R1),
 selected automatically from the target's `ansible_distribution_major_version`:
 
 - `tasks/main.yml` asserts the host is RHEL-family and a supported major (`9` or
@@ -158,10 +158,10 @@ selected automatically from the target's `ansible_distribution_major_version`:
 
 ### What differs on RHEL 10 (V1R1)
 
-| Area | RHEL 9 (V2R8) | RHEL 10 (V1R1) |
+| Area | RHEL 9 (V2R10) | RHEL 10 (V1R1) |
 |------|---------------|----------------|
 | Audit rule IDs | RHEL-09-654010 - 654255 | RHEL-10-500300 - 500810 (50 rules) |
-| Identity-file audit | `-w <path> -p wa` watch form | `-F path=<path> -F perm=wa` syscall pairs (b32/b64) |
+| Identity-file audit | `-F path=<path> -F perm=wa` syscall pairs (b32/b64), plus a recursive `/etc/sudoers.d/` watch | Same pairs, without the recursive watch; some keys differ |
 | chmod audit | `chmod,fchmod,fchmodat` | adds `fchmodat2` syscall |
 | rename/delete audit | `rename,...,unlinkat` | adds `renameat2` syscall |
 | `all.rp_filter` | not required | RHEL-10-800130 (applied permissively; see below) |
@@ -192,7 +192,7 @@ rule's own STIG check text) with the deviation documented inline:
 
 ## STIG Coverage
 
-The STIG IDs below are shown with their **RHEL 9 (V2R8)** identifiers. On RHEL 10
+The STIG IDs below are shown with their **RHEL 9 (V2R10)** identifiers. On RHEL 10
 the role applies the equivalent **RHEL 10 (V1R1)** controls automatically; see
 [RHEL 10 STIG Support](#rhel-10-stig-support) for the ID mapping and differences.
 
@@ -208,7 +208,7 @@ This role currently addresses **81 STIG findings**:
 
 | STIG ID | Severity | Description |
 |---------|----------|-------------|
-| RHEL-09-411010 | CAT II | Maximum password lifetime (60 days) |
+| RHEL-09-411010 | CAT II | Maximum password lifetime (60 days; the STIG allows up to 180) |
 | RHEL-09-611050 | CAT II | PAM password-auth SHA512 hashing rounds (configurable) |
 | RHEL-09-611055 | CAT II | PAM system-auth SHA512 hashing rounds (configurable) |
 | RHEL-09-611075 | CAT II | Minimum password lifetime (24 hours) |
@@ -330,6 +330,7 @@ System Security Officer (ISSO) and documented in the System Security Plan (SSP).
 | [RHEL-09-251020](#rhel-09-251015--rhel-09-251020-firewalld-service) | V-257937 | CAT II | Firewall deny-all policy required | Consequent to RHEL-09-251015 |
 | [RHEL-09-215025](#rhel-09-215025--rhel-09-215045-nfs-utils-and-gssproxy) | V-257828 | CAT II | nfs-utils must not be installed | Required for Longhorn CSI storage |
 | [RHEL-09-215045](#rhel-09-215025--rhel-09-215045-nfs-utils-and-gssproxy) | V-257832 | CAT II | gssproxy must not be installed | Dependency of nfs-utils |
+| [RHEL-09-215105](#rhel-09-215105-fips-cryptographic-policy) | V-258241 | CAT I | FIPS systemwide crypto policy | Only if the site sets `FIPS:AD-SUPPORT` |
 
 ---
 
@@ -1059,213 +1060,97 @@ Risk Acceptance: [ISSO Signature and Date]
 |-------|-------|
 | **STIG ID** | RHEL-09-215105 |
 | **Group ID** | V-258241 |
-| **Severity** | CAT I (High) - raised from CAT II in RHEL 9 STIG V2R8 (01 Apr 2026); check/fix text unchanged |
+| **Severity** | CAT I (High) |
 | **Rule Title** | RHEL 9 must implement a FIPS 140-3-compliant systemwide cryptographic policy |
-| **Status** | COMPLIANT (with documentation for assessors) |
-
-> **CAT I note:** As of RHEL 9 STIG V2R8 this is a CAT I (High) finding (DISA
-> elevated the risk rating; the technical requirement did not change). The
-> `FIPS:AD-SUPPORT` rationale below documents this as a **compliant
-> configuration, not an exemption** - the STIG check explicitly accepts any
-> `FIPS:<subpolicy>` form. Active Directory interoperability is mandatory in
-> the target environment, and the RC4-for-Kerberos behavior the subpolicy
-> introduces is documented here for assessor transparency.
+| **Status** | COMPLIANT by default; EXCEPTION REQUIRED if the site sets `FIPS:AD-SUPPORT` |
 
 #### STIG Requirement
 
-The STIG requires RHEL 9 to use a FIPS 140-3 compliant cryptographic policy,
-typically achieved by running `update-crypto-policies --set FIPS`.
+`update-crypto-policies --show` must return `FIPS`. Through V2R9, the check said
+that a FIPS subpolicy (`FIPS:<SUBPOLICY-NAME>`) was not a finding. V2R10 removed
+that note, so any other value is a CAT I finding.
 
 #### This Role's Setting
 
-This role sets `FIPS:AD-SUPPORT` by default via the variable
-`rhel_rke2_stig_crypto_policy`. This can be changed in `defaults/main.yml` or
-overridden in playbooks.
-
 ```yaml
-# Default setting (recommended for AD/IPA environments)
+# Default: compliant with V2R10
+rhel_rke2_stig_crypto_policy: "FIPS"
+
+# Site override for Active Directory interoperability: CAT I exception required
 rhel_rke2_stig_crypto_policy: "FIPS:AD-SUPPORT"
 
-# Pure FIPS (only if no AD/IPA integration required)
-rhel_rke2_stig_crypto_policy: "FIPS"
+# Leave the crypto policy to the base STIG profile
+rhel_rke2_stig_crypto_policy_enabled: false
 ```
 
-#### Why This Is Still FIPS Compliant
+#### When a Site Needs FIPS:AD-SUPPORT
 
-**This is NOT an exemption in the traditional sense.** The `FIPS:AD-SUPPORT`
-policy maintains full FIPS 140-3 compliance at the cryptographic module level.
-Understanding this requires distinguishing between two concepts:
+The subpolicy changes Kerberos only. It adds the AES-SHA1 encryption types that
+Active Directory uses:
 
-| Concept | Description |
-|---------|-------------|
-| **FIPS Mode** | Kernel and OpenSSL cryptographic modules operate in FIPS-validated mode |
-| **Crypto Policy** | Application-level configuration for which algorithms to *prefer* |
+| Policy | Permitted Kerberos encryption types |
+|--------|-------------------------------------|
+| `FIPS` | `aes256-cts-hmac-sha384-192`, `aes128-cts-hmac-sha256-128` |
+| `FIPS:AD-SUPPORT` | The two above, plus `aes256-cts-hmac-sha1-96` and `aes128-cts-hmac-sha1-96` |
 
-When `FIPS:AD-SUPPORT` is set:
+`FIPS:AD-SUPPORT` does not enable RC4. That is a separate subpolicy,
+`AD-SUPPORT-LEGACY`.
 
-1. **The kernel crypto module remains FIPS-validated** (`/proc/sys/crypto/fips_enabled = 1`)
-2. **OpenSSL operates in FIPS mode** (only validated algorithms for TLS, SSH, etc.)
-3. **Only Kerberos (krb5) gets the RC4 exception** for Active Directory compatibility
-4. **All other protocols remain FIPS-strict** (TLS 1.2+, AES-GCM, SHA-256+)
-
-#### The AD Compatibility Problem
-
-Active Directory Kerberos authentication presents a compatibility challenge:
-
-| AD Version | Default Kerberos Encryption | FIPS Status |
-|------------|----------------------------|-------------|
-| Server 2008/2012 | RC4-HMAC (arcfour) | Not FIPS-approved |
-| Server 2016 | AES + RC4 fallback | AES is compliant |
-| Server 2019+ | AES preferred | Compliant |
-
-Even modern AD environments may use RC4 for:
-- Cross-realm trust tickets (IPA ↔ AD)
-- Backward compatibility with older domain members
-- Specific service account configurations
-
-Without RC4 for Kerberos, systems cannot:
-- Join AD domains via `realm join`
-- Authenticate users via SSSD against AD
-- Establish IPA-AD trust relationships
-
-#### What FIPS:AD-SUPPORT Actually Enables
-
-The `AD-SUPPORT` subpolicy modifies *only* Kerberos settings:
-
-```
-# From /usr/share/crypto-policies/policies/modules/AD-SUPPORT.pmod
-# Enables RC4 for Kerberos ONLY - not for TLS, SSH, or other protocols
-
-cipher@kerberos = AES-256-GCM+ AES-256-CCM AES-256-CBC AES-128-GCM+ \
-                  AES-128-CCM AES-128-CBC RC4
-```
-
-| Protocol | RC4 Allowed? | SHA-1 Allowed? |
-|----------|--------------|----------------|
-| TLS/HTTPS | No | No |
-| SSH | No | No |
-| Kerberos | Yes (for AD) | Limited |
-| IPsec | No | No |
-
-#### Automated Scanner Considerations
-
-**Nessus, SCAP, and similar automated scanners** may flag `FIPS:AD-SUPPORT` as
-non-compliant because they perform simple string matching:
-
-```bash
-# Scanner checks for this exact value:
-update-crypto-policies --show
-# Expected: FIPS
-# Actual: FIPS:AD-SUPPORT
-# Result: FAIL (false positive)
-```
-
-**This is a scanner limitation, not a compliance failure.** Provide assessors
-with this documentation to explain:
-
-1. The cryptographic modules are FIPS-validated (check `/proc/sys/crypto/fips_enabled`)
-2. The subpolicy only affects Kerberos, not TLS/SSH
-3. This is Red Hat's official solution for AD-integrated FIPS systems
-4. The alternative (pure FIPS) breaks AD authentication entirely
-
-#### Verification Commands for Assessors
-
-```bash
-# Verify FIPS mode is enabled at kernel level
-cat /proc/sys/crypto/fips_enabled
-# Expected output: 1
-
-# Verify crypto policy
-update-crypto-policies --show
-# Expected output: FIPS:AD-SUPPORT
-
-# Verify OpenSSL is in FIPS mode
-openssl list -providers | grep -i fips
-# Expected: fips provider should be listed
-
-# Show what the AD-SUPPORT subpolicy modifies
-cat /usr/share/crypto-policies/policies/modules/AD-SUPPORT.pmod
-
-# Verify Kerberos can use AES (primary) and RC4 (fallback)
-grep -E "permitted_enctypes|default_tkt_enctypes" /etc/krb5.conf
-```
-
-#### Impact Assessment
-
-| Aspect | Assessment |
-|--------|------------|
-| **Risk Level** | Low |
-| **FIPS Compliance** | Maintained (cryptographic modules are FIPS-validated) |
-| **Attack Vector** | RC4 weakness limited to Kerberos tickets only |
-| **Compensating Controls** | See below |
+Under plain `FIPS`, a node whose domain controllers offer only the AES-SHA1 types
+cannot authenticate to Active Directory. Test `realm join`, SSSD logins and any
+IPA-AD trust before changing the policy on a domain-joined node.
 
 #### Compensating Controls
 
-1. **AES Preferred**: Modern AD (2016+) negotiates AES-256 by default; RC4 is
-   fallback only
-2. **Kerberos Ticket Lifetime**: Tickets expire (typically 10 hours), limiting
-   exposure window for any RC4-encrypted tickets
-3. **Network Segmentation**: Kerberos traffic restricted to management networks
-4. **Monitoring**: Authentication logs capture ticket encryption types for audit
-5. **AD Hardening**: Disable RC4 on AD side once all clients support AES-only
+1. **Scope:** TLS, SSH and IPsec settings are the same as under plain `FIPS`
+2. **No RC4:** Kerberos stays limited to AES encryption types
+3. **FIPS mode:** The kernel and OpenSSL still run in FIPS mode when it is enabled
+   on the host (`/proc/sys/crypto/fips_enabled` is `1`)
 
 #### Remediation Path
 
 | Condition | Action |
 |-----------|--------|
-| **AD upgraded to 2019+** | Test pure `FIPS` policy; disable if auth works |
-| **No AD integration** | Set `rhel_rke2_stig_crypto_policy: "FIPS"` |
-| **IPA-only (no AD trust)** | Pure `FIPS` may work; test before deploying |
+| **No AD integration** | Keep the default, `FIPS` |
+| **Domain controllers support AES-SHA2 Kerberos types** | Test and return to `FIPS` |
+| **AD integration removed** | Return to `FIPS` |
 
-#### Configuration
+#### Verification
 
-Override the default in your playbook or inventory:
+```bash
+cat /proc/sys/crypto/fips_enabled
+# Expected: 1
 
-```yaml
-# For pure FIPS (no AD)
-rhel_rke2_stig_crypto_policy: "FIPS"
+update-crypto-policies --show
+# Expected: FIPS
 
-# For FIPS with AD (default)
-rhel_rke2_stig_crypto_policy: "FIPS:AD-SUPPORT"
-
-# To disable crypto policy management entirely
-rhel_rke2_stig_crypto_policy_enabled: false
+cat /etc/crypto-policies/back-ends/krb5.config
+# Shows the permitted Kerberos encryption types
 ```
 
-#### Documentation Template for Assessors
+#### Documentation Template for ISSO
 
 ```
-STIG Finding Clarification
+STIG Exception Request
 
 System: [System Name]
-STIG ID: RHEL-09-215105
-Scanner Finding: FAIL - Crypto policy is FIPS:AD-SUPPORT, not FIPS
+STIG ID: RHEL-09-215105 (CAT I)
+Control: FIPS 140-3-compliant systemwide cryptographic policy
+Configured value: FIPS:AD-SUPPORT
 
-Clarification: This is a FALSE POSITIVE. The system IS FIPS 140-3 compliant.
+Operational Requirement: The system authenticates to Active Directory, whose
+domain controllers require the AES-SHA1 Kerberos encryption types. Plain FIPS
+policy removes them and breaks domain authentication.
 
-Technical Explanation:
-1. FIPS mode is enabled: /proc/sys/crypto/fips_enabled = 1
-2. OpenSSL operates in FIPS-validated mode
-3. The AD-SUPPORT subpolicy ONLY modifies Kerberos (krb5) settings
-4. All other protocols (TLS, SSH, IPsec) remain FIPS-strict
+Compensating Controls:
+- The subpolicy changes Kerberos encryption types only
+- RC4 remains disabled
+- The host runs in FIPS mode (/proc/sys/crypto/fips_enabled = 1)
 
-Operational Requirement:
-The system integrates with Active Directory via [IPA trust / direct join / SSSD].
-Active Directory Kerberos requires RC4 (arcfour-hmac) for authentication in
-environments with legacy domain controllers or cross-realm trusts.
+Remediation Path: Return to FIPS when the domain controllers support the
+AES-SHA2 Kerberos encryption types.
 
-Verification:
-- Kernel FIPS: cat /proc/sys/crypto/fips_enabled → 1
-- OpenSSL FIPS: openssl list -providers → shows fips
-- TLS still FIPS-only: openssl ciphers -v | grep -v AES → no RC4
-
-This configuration follows Red Hat's official guidance for FIPS-compliant
-systems requiring Active Directory integration.
-
-Reference: Red Hat KB article "Using AD-SUPPORT crypto policy subpolicy"
-https://access.redhat.com/solutions/6985023
-
-Assessor Acknowledgment: [Signature and Date]
+Risk Acceptance: [Authorizing Official Signature and Date]
 ```
 
 ## Dependencies
@@ -1384,7 +1269,7 @@ Automated testing runs on every push and pull request:
 
 ## Compliance References
 
-- [RHEL 9 STIG V2R8](https://public.cyber.mil/stigs/) - OS hardening, RHEL 9 targets (Released: 01 Apr 2026)
+- [RHEL 9 STIG V2R10](https://public.cyber.mil/stigs/) - OS hardening, RHEL 9 targets (Released: 30 Sep 2026)
 - [RHEL 10 STIG V1R1](https://public.cyber.mil/stigs/) - OS hardening, RHEL 10 targets
 - [RKE2 STIG V2R6](https://public.cyber.mil/stigs/) - Kubernetes controls (Released: 01 Apr 2026)
 - [Container Platform SRG V2R4](https://public.cyber.mil/stigs/) - Container runtime (Released: 28 Oct 2025)
@@ -1421,6 +1306,26 @@ findings from outdated baselines and understand rule evolution. See
 > **Automated Scanning:** For detailed analysis of OpenSCAP scanner gaps,
 > false positives, and manual check scripts for rules not covered by automated
 > scanners, see [AutomatedScans.md](AutomatedScans.md).
+
+### RHEL 9 STIG: V2R8 → V2R10 (September 2026)
+
+Covers V2R9 (01 Jul 2026) and V2R10 (30 Sep 2026).
+
+| STIG ID | Change | Category | Description |
+|---------|--------|----------|-------------|
+| RHEL-09-654176 | Added | CAT II | Audit `useradd` (left to the base STIG profile) |
+| RHEL-09-672055 | Added | CAT I | OpenSSL uses the systemwide crypto policy (left to the base STIG profile) |
+| RHEL-09-215030 | Removed | CAT II | ypserv package (never implemented by this role) |
+| RHEL-09-215065 | Removed | CAT II | quagga package (never implemented by this role) |
+| RHEL-09-255130 | Removed | CAT II | SSH compression (never implemented by this role) |
+| RHEL-09-215105 | Modified | CAT I | Check accepts only `FIPS`; the note allowing subpolicies is gone |
+| RHEL-09-411010 | Modified | CAT II | Maximum password lifetime raised from 60 to 180 days (role keeps 60) |
+| RHEL-09-654100, 654120 | Modified | CAT II | `gpasswd` and `passwd` audited for all users, key `identity` |
+| RHEL-09-654215 - 654245 | Modified | CAT II | Identity-file watches rewritten as syscall rules |
+| RHEL-09-654250, 654255 | Modified | CAT II | Login-record watches rewritten as syscall rules with an `auid` filter |
+
+**68 rules** modified (2 added, 3 removed). The other modified rules this role
+implements changed only in discussion text or sample command output.
 
 ### RHEL 9 STIG: V2R7 → V2R8 (April 2026)
 

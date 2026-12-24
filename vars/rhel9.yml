@@ -216,7 +216,8 @@ rhel_rke2_stig_audit_rules:
       RHEL 9 must audit all uses of the gpasswd command.
     severity: "CAT II"
     audit_rule: |
-      -a always,exit -F path=/usr/bin/gpasswd -F perm=x -F auid>=1000 -F auid!=unset -k privileged-gpasswd
+      -a always,exit -F arch=b32 -F path=/usr/bin/gpasswd -F perm=x -k identity
+      -a always,exit -F arch=b64 -F path=/usr/bin/gpasswd -F perm=x -k identity
 
   # STIG ID: RHEL-09-654105    Group ID: V-258195
   # Severity: CAT II
@@ -256,7 +257,8 @@ rhel_rke2_stig_audit_rules:
       RHEL 9 must audit all uses of the passwd command.
     severity: "CAT II"
     audit_rule: |
-      -a always,exit -F path=/usr/bin/passwd -F perm=x -F auid>=1000 -F auid!=unset -k privileged-passwd
+      -a always,exit -F arch=b32 -F path=/usr/bin/passwd -F perm=x -k identity
+      -a always,exit -F arch=b64 -F path=/usr/bin/passwd -F perm=x -k identity
 
   # STIG ID: RHEL-09-654125    Group ID: V-258199
   # Severity: CAT II
@@ -455,10 +457,13 @@ rhel_rke2_stig_audit_rules:
       /etc/sudoers.
     severity: "CAT II"
     audit_rule: |
-      -w /etc/sudoers -p wa -k identity
+      -a always,exit -F arch=b32 -F path=/etc/sudoers -F perm=wa -k identity
+      -a always,exit -F arch=b64 -F path=/etc/sudoers -F perm=wa -k identity
 
   # STIG ID: RHEL-09-654220    Group ID: V-258218
   # Severity: CAT II
+  # NOTE: the -w watch supplements the STIG rules, which miss chmod and
+  #   non-creating writes to files already inside the directory.
   - stig_id: "RHEL-09-654220"
     group_id: "V-258218"
     rule_title: >
@@ -467,6 +472,8 @@ rhel_rke2_stig_audit_rules:
       /etc/sudoers.d/ directory.
     severity: "CAT II"
     audit_rule: |
+      -a always,exit -F arch=b32 -F path=/etc/sudoers.d -F perm=wa -k identity
+      -a always,exit -F arch=b64 -F path=/etc/sudoers.d -F perm=wa -k identity
       -w /etc/sudoers.d/ -p wa -k identity
 
   # STIG ID: RHEL-09-654225    Group ID: V-258219
@@ -478,7 +485,8 @@ rhel_rke2_stig_audit_rules:
       modifications, disabling, and termination events that affect /etc/group.
     severity: "CAT II"
     audit_rule: |
-      -w /etc/group -p wa -k identity
+      -a always,exit -F arch=b32 -F path=/etc/group -F perm=wa -k identity
+      -a always,exit -F arch=b64 -F path=/etc/group -F perm=wa -k identity
 
   # STIG ID: RHEL-09-654230    Group ID: V-258220
   # Severity: CAT II
@@ -490,7 +498,8 @@ rhel_rke2_stig_audit_rules:
       /etc/gshadow.
     severity: "CAT II"
     audit_rule: |
-      -w /etc/gshadow -p wa -k identity
+      -a always,exit -F arch=b32 -F path=/etc/gshadow -F perm=wa -k identity
+      -a always,exit -F arch=b64 -F path=/etc/gshadow -F perm=wa -k identity
 
   # STIG ID: RHEL-09-654235    Group ID: V-258221
   # Severity: CAT II
@@ -499,10 +508,11 @@ rhel_rke2_stig_audit_rules:
     rule_title: >
       RHEL 9 must generate audit records for all account creations,
       modifications, disabling, and termination events that affect
-      /etc/opasswd.
+      /etc/security/opasswd.
     severity: "CAT II"
     audit_rule: |
-      -w /etc/security/opasswd -p wa -k identity
+      -a always,exit -F arch=b32 -F path=/etc/security/opasswd -F perm=wa -k identity
+      -a always,exit -F arch=b64 -F path=/etc/security/opasswd -F perm=wa -k identity
 
   # STIG ID: RHEL-09-654240    Group ID: V-258222
   # Severity: CAT II
@@ -514,7 +524,8 @@ rhel_rke2_stig_audit_rules:
       /etc/passwd.
     severity: "CAT II"
     audit_rule: |
-      -w /etc/passwd -p wa -k identity
+      -a always,exit -F arch=b32 -F path=/etc/passwd -F perm=wa -k identity
+      -a always,exit -F arch=b64 -F path=/etc/passwd -F perm=wa -k identity
 
   # STIG ID: RHEL-09-654245    Group ID: V-258223
   # Severity: CAT II
@@ -526,7 +537,8 @@ rhel_rke2_stig_audit_rules:
       /etc/shadow.
     severity: "CAT II"
     audit_rule: |
-      -w /etc/shadow -p wa -k identity
+      -a always,exit -F arch=b32 -F path=/etc/shadow -F perm=wa -k identity
+      -a always,exit -F arch=b64 -F path=/etc/shadow -F perm=wa -k identity
 
   # STIG ID: RHEL-09-654250    Group ID: V-258224
   # Severity: CAT II
@@ -538,7 +550,8 @@ rhel_rke2_stig_audit_rules:
       /var/log/faillock.
     severity: "CAT II"
     audit_rule: |
-      -w /var/log/faillock -p wa -k logins
+      -a always,exit -F arch=b32 -F path=/var/log/faillock -F perm=wa -F auid>=1000 -F auid!=unset -k logins
+      -a always,exit -F arch=b64 -F path=/var/log/faillock -F perm=wa -F auid>=1000 -F auid!=unset -k logins
 
   # STIG ID: RHEL-09-654255    Group ID: V-258225
   # Severity: CAT II
@@ -550,7 +563,8 @@ rhel_rke2_stig_audit_rules:
       /var/log/lastlog.
     severity: "CAT II"
     audit_rule: |
-      -w /var/log/lastlog -p wa -k logins
+      -a always,exit -F arch=b32 -F path=/var/log/lastlog -F perm=wa -F auid>=1000 -F auid!=unset -k logins
+      -a always,exit -F arch=b64 -F path=/var/log/lastlog -F perm=wa -F auid>=1000 -F auid!=unset -k logins
 
 ###############################################################################
 # Kernel Module Blacklist - STIG required modules to disable

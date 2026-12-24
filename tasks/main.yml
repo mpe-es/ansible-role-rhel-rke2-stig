@@ -50,8 +50,10 @@
 ###########################################################
 # STIG ID: RHEL-09-411010    Group ID: V-258041
 # Rule Title: RHEL 9 user account passwords for new users or password changes
-#   must have a 60-day maximum password lifetime restriction in /etc/login.defs.
+#   must have a 180-day maximum password lifetime restriction in
+#   /etc/login.defs.
 # Severity: CAT II
+# Note: 60 also satisfies RHEL 10 STIG V1R1, which requires 60 or less.
 ###########################################################
 - name: RHEL-09-411010 | Ensure maximum password lifetime is 60 days
   ansible.builtin.lineinfile:
@@ -239,16 +241,9 @@
 # STIG ID: RHEL-09-215105    Group ID: V-258241
 # Rule Title: RHEL 9 must implement a FIPS 140-3-compliant systemwide
 #   cryptographic policy.
-# Severity: CAT I (raised from CAT II in RHEL 9 STIG V2R8, 01 Apr 2026;
-#   check/fix text unchanged - DISA elevated the risk rating only)
-# Note: Default policy is FIPS:AD-SUPPORT which maintains FIPS 140-3
-#   compliance while enabling Kerberos interoperability with Active Directory.
-#   The underlying crypto modules remain FIPS-validated; only Kerberos gets
-#   an RC4 exception for AD compatibility. AD support is mandatory in target
-#   environments. The STIG check explicitly accepts any FIPS:<subpolicy> form,
-#   so FIPS:AD-SUPPORT satisfies RHEL-09-215105 - this control is COMPLIANT,
-#   not exempted. The RC4-for-Kerberos behavior is documented for assessor
-#   transparency (not a required exemption). See README.md for details.
+# Severity: CAT I
+# Note: The V2R10 check accepts only "FIPS". A site that sets a subpolicy such
+#   as FIPS:AD-SUPPORT needs a documented exception. See README.md.
 # Container Note: In containers without kernel FIPS mode, update-crypto-policies
 #   may return rc=3 even when the policy is set. We check the state file for
 #   idempotence rather than command output.
@@ -281,7 +276,7 @@
     - CAT I
 
 ###########################################################
-# STIG ID: RHEL-09-213040    Group ID: V-257802
+# STIG ID: RHEL-09-213040    Group ID: V-257803
 # Rule Title: RHEL 9 must disable the kernel.core_pattern.
 # Severity: CAT II
 # Note: Piping core dumps to /bin/false prevents sensitive memory contents
@@ -302,9 +297,8 @@
     - CAT II
 
 ###########################################################
-# STIG ID: RHEL-09-213080    Group ID: V-257810
-# Rule Title: RHEL 9 must restrict the use of the ptrace system call to
-#   descendants of a process only.
+# STIG ID: RHEL-09-213080    Group ID: V-257811
+# Rule Title: RHEL 9 must restrict usage of ptrace to descendant processes.
 # Severity: CAT II
 # Note: Setting ptrace_scope to 1 limits process debugging/tracing to child
 #   processes only, reducing attack surface. Applied directly to /etc/sysctl.conf.
@@ -766,7 +760,7 @@
 ###########################################################
 # STIG ID: RHEL-09-255070    Group ID: V-270178
 # Rule Title: The RHEL 9 SSH client must be configured to use only
-#   DOD-approved Message Authentication Codes (MACs) employing FIPS 140-3
+#   DoW-approved Message Authentication Codes (MACs) employing FIPS 140-3
 #   validated cryptographic hash algorithms to protect the confidentiality
 #   of SSH client connections.
 # Severity: CAT I (raised from CAT II in RHEL 9 STIG V2R8, 01 Apr 2026)
@@ -821,7 +815,7 @@
 ###########################################################
 # STIG ID: RHEL-09-255070    Group ID: V-270178
 # Rule Title: The RHEL 9 SSH client must be configured to use only
-#   DOD-approved Message Authentication Codes (MACs) employing FIPS 140-3
+#   DoW-approved Message Authentication Codes (MACs) employing FIPS 140-3
 #   validated cryptographic hash algorithms to protect the confidentiality
 #   of SSH client connections.
 # Severity: CAT I (raised from CAT II in RHEL 9 STIG V2R8, 01 Apr 2026)
