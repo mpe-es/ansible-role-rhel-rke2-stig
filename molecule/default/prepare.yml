@@ -36,3 +36,14 @@
     - name: Display audit setup status
       ansible.builtin.debug:
         msg: "Audit rules directory ready: {{ audit_rules_dir.stat.exists }}"
+
+    - name: Apply FIPS so the applied and configured policies can differ
+      ansible.builtin.command:
+        cmd: update-crypto-policies --set FIPS
+      changed_when: true
+
+    - name: Configure a different policy without applying it
+      ansible.builtin.copy:
+        dest: /etc/crypto-policies/config
+        content: "FIPS:AD-SUPPORT\n"
+        mode: '0644'

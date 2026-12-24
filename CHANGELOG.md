@@ -28,6 +28,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   already immutable (`-e 2`), the new rules need a reboot, and the role fails
   with that message unless `rhel_rke2_stig_audit_immutable_pending_is_fatal` is
   `false`.
+- The crypto policy task now runs when either the applied or the configured policy
+  differs from the requested one. It previously compared only the applied policy
+  and could skip a host whose `update-crypto-policies --show` still failed the
+  STIG check.
+- The audit delegation helper treats `auid!=unset`, `auid!=-1` and
+  `auid!=4294967295` as the same filter, so an equivalent base-profile rule no
+  longer causes a duplicate that aborts the audit load.
 - Corrected the Group IDs cited for RHEL-09-213040 (V-257803) and
   RHEL-09-213080 (V-257811), and the README's description of `AD-SUPPORT`: it
   enables AES-SHA1 Kerberos encryption types, not RC4.

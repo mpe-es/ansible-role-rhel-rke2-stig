@@ -71,15 +71,14 @@ fi
 
 # Verify backend symlinks point to correct policy location
 echo "Checking crypto backend symlinks..."
-current_policy=$(update-crypto-policies --show)
-expected_path="/usr/share/crypto-policies/${current_policy}"
+expected_path="/usr/share/crypto-policies/FIPS"
 
 fail_count=0
 for backend in /etc/crypto-policies/back-ends/*.config; do
     if [ -L "$backend" ]; then
         target=$(readlink -f "$backend")
         # nss.config is not a symlink by design
-        if [[ "$backend" != *"nss.config"* ]] && [[ ! "$target" =~ ^/usr/share/crypto-policies/ ]]; then
+        if [[ "$backend" != *"nss.config"* ]] && [[ ! "$target" =~ ^/usr/share/crypto-policies/FIPS/ ]]; then
             echo "[FAIL] $backend -> $target (should point to $expected_path/)"
             ((fail_count++))
         fi
@@ -369,14 +368,13 @@ check_672020() {
     fi
 
     # Part 2: Verify backend symlinks point to correct policy location
-    current_policy=$(update-crypto-policies --show)
     for backend in /etc/crypto-policies/back-ends/*.config; do
         [ -e "$backend" ] || continue
         # nss.config is not a symlink by design
         [[ "$backend" == *"nss.config"* ]] && continue
         if [ -L "$backend" ]; then
             target=$(readlink -f "$backend")
-            if [[ ! "$target" =~ ^/usr/share/crypto-policies/ ]]; then
+            if [[ ! "$target" =~ ^/usr/share/crypto-policies/FIPS/ ]]; then
                 return 1
             fi
         else

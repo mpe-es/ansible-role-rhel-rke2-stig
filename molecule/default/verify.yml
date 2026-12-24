@@ -141,22 +141,27 @@
         path: /etc/crypto-policies/state/current
       register: crypto_policy_file
 
-    - name: RHEL-09-215105 | Read current crypto policy
+    - name: RHEL-09-215105 | Read applied crypto policy
       ansible.builtin.slurp:
         src: /etc/crypto-policies/state/current
       register: crypto_policy_content
-      when: crypto_policy_file.stat.exists
 
-    - name: RHEL-09-215105 | Verify crypto policy is FIPS
+    - name: RHEL-09-215105 | Read configured crypto policy
+      ansible.builtin.command:
+        cmd: update-crypto-policies --show
+      register: crypto_policy_configured
+      changed_when: false
+
+    - name: RHEL-09-215105 | Verify applied and configured crypto policy are FIPS
       ansible.builtin.assert:
         that:
-          - crypto_policy_file.stat.exists
           - (crypto_policy_content.content | b64decode | trim) == 'FIPS'
-        fail_msg: "Crypto policy is not set to FIPS"
-        success_msg: >-
-          Crypto policy is set to:
-          {{ crypto_policy_content.content | b64decode | trim }}
-      when: crypto_policy_file.stat.exists
+          - (crypto_policy_configured.stdout | trim) == 'FIPS'
+        fail_msg: >-
+          Crypto policy is not set to FIPS
+          (applied {{ crypto_policy_content.content | b64decode | trim }},
+          configured {{ crypto_policy_configured.stdout | trim }})
+        success_msg: "Applied and configured crypto policy are FIPS"
 
     ###########################################################
     # RHEL-09-654xxx: Verify STIG audit rules file
@@ -211,6 +216,38 @@
         - "-w /var/log/faillock -p wa -k logins"
         - "-w /var/log/lastlog -p wa -k logins"
       changed_when: false
+
+    - name: RHEL-09-654xxx | Create a base-profile fixture for the delegation helper
+      ansible.builtin.copy:
+        dest: "/root/delegate-fixture/{{ item.name }}"
+        content: "-a always,exit -F arch=b64 -S chown -F auid>=1000 -F auid!={{ item.auid }} -F key=perm_mod\n"
+        mode: '0600'
+        directory_mode: '0700'
+      loop:
+        - {name: base/unset.rules, auid: unset}
+        - {name: base/minus.rules, auid: "-1"}
+        - {name: base/uint.rules, auid: "4294967295"}
+        - {name: role.rules, auid: unset}
+
+    - name: RHEL-09-654xxx | Delegate against each auid spelling
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/python3
+          - /opt/rke2-stig/audit-ssg-delegate.py
+          - --check
+          - --target
+          - /root/delegate-fixture/role.rules
+          - --rules-dir
+          - /root/delegate-fixture/base
+          - --owned
+          - "{{ ['unset.rules', 'minus.rules', 'uint.rules'] | difference([item]) | join(',') }}"
+      loop:
+        - unset.rules
+        - minus.rules
+        - uint.rules
+      register: delegate_auid
+      changed_when: false
+      failed_when: (delegate_auid.stdout | from_json).delegated_count != 1
 
     - name: RHEL-09-654xxx | Verify audit rules file permissions
       ansible.builtin.assert:

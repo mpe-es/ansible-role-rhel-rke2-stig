@@ -245,14 +245,27 @@
 # Note: The V2R10 check accepts only "FIPS". A site that sets a subpolicy such
 #   as FIPS:AD-SUPPORT needs a documented exception. See README.md.
 # Container Note: In containers without kernel FIPS mode, update-crypto-policies
-#   may return rc=3 even when the policy is set. We check the state file for
-#   idempotence rather than command output.
+#   may return rc=3 even when the policy is set. Idempotence compares both the
+#   applied (state/current) and configured (--show) policy, which can differ.
 ###########################################################
-- name: RHEL-09-215105 | Check current cryptographic policy
+- name: RHEL-09-215105 | Check applied cryptographic policy
   ansible.builtin.slurp:
     src: /etc/crypto-policies/state/current
   register: rhel_rke2_stig_crypto_policy_current
   failed_when: false
+  when: rhel_rke2_stig_crypto_policy_enabled | default(true)
+  tags:
+    - RHEL-09-215105
+    - crypto
+    - CAT I
+
+- name: RHEL-09-215105 | Check configured cryptographic policy
+  ansible.builtin.command:
+    cmd: update-crypto-policies --show
+  register: rhel_rke2_stig_crypto_policy_configured
+  changed_when: false
+  failed_when: false
+  check_mode: false
   when: rhel_rke2_stig_crypto_policy_enabled | default(true)
   tags:
     - RHEL-09-215105
@@ -269,7 +282,9 @@
     - "'Setting system policy' not in rhel_rke2_stig_crypto_policy_result.stdout"
   when:
     - rhel_rke2_stig_crypto_policy_enabled | default(true)
-    - (rhel_rke2_stig_crypto_policy_current.content | default('') | b64decode | trim) != rhel_rke2_stig_crypto_policy
+    - >-
+      (rhel_rke2_stig_crypto_policy_current.content | default('') | b64decode | trim) != rhel_rke2_stig_crypto_policy
+      or (rhel_rke2_stig_crypto_policy_configured.stdout | default('') | trim) != rhel_rke2_stig_crypto_policy
   tags:
     - RHEL-09-215105
     - crypto

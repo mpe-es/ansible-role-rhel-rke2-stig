@@ -330,8 +330,8 @@ System Security Officer (ISSO) and documented in the System Security Plan (SSP).
 | [RHEL-09-251020](#rhel-09-251015--rhel-09-251020-firewalld-service) | V-257937 | CAT II | Firewall deny-all policy required | Consequent to RHEL-09-251015 |
 | [RHEL-09-215025](#rhel-09-215025--rhel-09-215045-nfs-utils-and-gssproxy) | V-257828 | CAT II | nfs-utils must not be installed | Required for Longhorn CSI storage |
 | [RHEL-09-215045](#rhel-09-215025--rhel-09-215045-nfs-utils-and-gssproxy) | V-257832 | CAT II | gssproxy must not be installed | Dependency of nfs-utils |
-| [RHEL-09-215105](#rhel-09-215105-fips-cryptographic-policy) | V-258241 | CAT I | FIPS systemwide crypto policy | Only if the site sets `FIPS:AD-SUPPORT` |
-| [RHEL-09-672020](#rhel-09-215105-fips-cryptographic-policy) | V-258236 | CAT I | Crypto policy must not be overridden | Only if the site sets `FIPS:AD-SUPPORT` |
+| [RHEL-09-215105](#rhel-09-215105-fips-cryptographic-policy) | V-258241 | CAT I | FIPS systemwide crypto policy | Only if the site sets any value other than `FIPS`, such as `FIPS:AD-SUPPORT` |
+| [RHEL-09-672020](#rhel-09-215105-fips-cryptographic-policy) | V-258236 | CAT I | Crypto policy must not be overridden | Only if the site sets any value other than `FIPS`, such as `FIPS:AD-SUPPORT` |
 
 ---
 
@@ -1090,14 +1090,22 @@ RHEL-10-300090 (V-281016), both CAT I.
 
 #### This Role's Setting
 
+The default is the value the STIG fix text sets:
+
 ```yaml
-# Default: the value the STIG fix text sets
 rhel_rke2_stig_crypto_policy: "FIPS"
+```
 
-# Site override for Active Directory interoperability: two CAT I exceptions required
+A site that needs Active Directory interoperability can override it. This
+requires exceptions for two CAT I findings:
+
+```yaml
 rhel_rke2_stig_crypto_policy: "FIPS:AD-SUPPORT"
+```
 
-# Leave the crypto policy to the base STIG profile
+To leave the crypto policy to the base STIG profile instead:
+
+```yaml
 rhel_rke2_stig_crypto_policy_enabled: false
 ```
 
@@ -1141,6 +1149,12 @@ cat /proc/sys/crypto/fips_enabled
 
 update-crypto-policies --show
 # Expected: FIPS
+
+update-crypto-policies --check
+# Expected: The configured policy matches the generated policy
+
+grep -E 'rsa_size|hash' /etc/crypto-policies/state/CURRENT.pol
+# Expected: min_rsa_size of at least 2048, and no SHA1 on the hash line
 
 cat /etc/crypto-policies/back-ends/krb5.config
 # Shows the permitted Kerberos encryption types

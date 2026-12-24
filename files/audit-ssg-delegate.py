@@ -27,10 +27,11 @@ as documented.
 
 NORMALISATION
 -------------
-Three encodings mean the same thing to the kernel and must compare equal:
+Four encodings mean the same thing to the kernel and must compare equal:
   -S a,b,c            ==  -S a -S b -S c        (and order within either form)
   -k KEY              ==  -F key=KEY
   -F x -F y           ==  -F y -F x             (field order is not significant)
+  auid!=unset         ==  auid!=-1  ==  auid!=4294967295
 
 Matching is EXACT after normalisation - never fuzzy. A false positive here silently
 drops real audit coverage, which is worse than the loud failure it replaces, so the
@@ -46,6 +47,7 @@ import re
 import sys
 
 MARKER = "#DELEGATED-TO-BASE-PROFILE"
+UNSET_AUID = {"auid!=-1": "auid!=unset", "auid!=4294967295": "auid!=unset"}
 
 
 def normalise(line):
@@ -104,7 +106,7 @@ def normalise(line):
             if val.startswith("key="):
                 keys.add(val[4:])
             else:
-                fields.add(val)
+                fields.add(UNSET_AUID.get(val, val))
             i += 2
         elif tok == "-k" and val is not None:
             keys.add(val)
