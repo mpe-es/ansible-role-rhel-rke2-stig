@@ -2,7 +2,8 @@
 ###############################################################################
 # Filename: molecule/tarball/verify-before-install.yml
 # Role: ansible-role-rhel-rke2-stig
-# Summary: Verify the audit rules when the role ran before the tarball install
+# Summary: Verify the audit and fapolicyd rules when the role ran before the
+#   tarball install
 # Last Updated: 25 Dec 2026
 # Classification: UNCLASSIFIED
 ###############################################################################
@@ -46,3 +47,6 @@
       ansible.builtin.include_tasks: ../default/tasks/rke2-audit-dirs.yml
       vars:
         rke2_expected_data_dirs: "{{ expected.data_dirs }}"
+
+    - name: RHEL-09-433016 | Verify the tarball fapolicyd rules
+      ansible.builtin.include_tasks: tasks/fapolicyd.yml

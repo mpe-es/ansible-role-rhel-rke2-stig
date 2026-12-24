@@ -1069,6 +1069,7 @@
 # Severity: CAT II
 # Note: Supplements RKE2 RPM-provided rules (80-rke2.rules) with additional
 #   paths for Longhorn, local-path-provisioner, and optional components.
+#   With a tarball install the role writes 80-rke2.rules (#98).
 ###########################################################
 - name: RHEL-09-433016 | Deploy supplemental fapolicyd rules for RKE2
   ansible.builtin.template:
@@ -1079,6 +1080,22 @@
     mode: '0644'
   notify: Reload fapolicyd rules
   when: rhel_rke2_stig_fapolicyd_enabled | default(true)
+  tags:
+    - RHEL-09-433016
+    - fapolicyd
+    - CAT II
+
+- name: RHEL-09-433016 | Deploy the RKE2 fapolicyd rules for a tarball install
+  ansible.builtin.copy:
+    src: 80-rke2.rules
+    dest: /etc/fapolicyd/rules.d/80-rke2.rules
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Reload fapolicyd rules
+  when:
+    - rhel_rke2_stig_fapolicyd_enabled | default(true)
+    - rhel_rke2_stig_rke2_install_method == 'tarball'
   tags:
     - RHEL-09-433016
     - fapolicyd

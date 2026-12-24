@@ -2,8 +2,9 @@
 ###############################################################################
 # Filename: molecule/tarball/verify.yml
 # Role: ansible-role-rhel-rke2-stig
-# Summary: Verify the audit rules and data directories for a tarball install
-# Last Updated: 24 Dec 2026
+# Summary: Verify the audit rules, data directories and fapolicyd rules for a
+#   tarball install
+# Last Updated: 25 Dec 2026
 # Classification: UNCLASSIFIED
 ###############################################################################
 - name: Verify validation under tag selection
@@ -77,3 +78,6 @@
       ansible.builtin.include_tasks: ../default/tasks/rke2-audit-dirs.yml
       vars:
         rke2_expected_data_dirs: "{{ expected.data_dirs }}"
+
+    - name: RHEL-09-433016 | Verify the tarball fapolicyd rules
+      ansible.builtin.include_tasks: tasks/fapolicyd.yml

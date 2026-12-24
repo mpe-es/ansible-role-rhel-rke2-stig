@@ -19,6 +19,9 @@
 #         - /opt/cni/
 #         - /run/k3s/
 #         - /var/lib/kubelet/
+{% if rhel_rke2_stig_rke2_install_method == 'tarball' %}
+#       With a tarball install this role writes that file (#98).
+{% endif %}
 #
 #       This file only adds rules for paths NOT covered by the RPM or that
 #       require explicit allowance for operational assurance.
@@ -57,6 +60,16 @@ allow perm=any all : dir=/var/lib/rancher/longhorn/engine-binaries/
 # Local path provisioner storage (configurable via Ansible variable)
 allow perm=any all : dir={{ rhel_rke2_stig_local_path_storage_path }}/
 
+{% if rhel_rke2_stig_rke2_install_method == 'tarball' %}
+#------------------------------------------------------------------------------
+# RKE2 binaries from a tarball install (#98)
+#------------------------------------------------------------------------------
+
+{% for path in rhel_rke2_stig_rke2_exec_paths %}
+allow perm=execute all : path={{ path }}
+{% endfor %}
+
+{% endif %}
 ################################################################################
 # END OF SUPPLEMENTAL RKE2 RULES
 ################################################################################

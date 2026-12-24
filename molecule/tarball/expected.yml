@@ -2,8 +2,9 @@
 ###############################################################################
 # Filename: molecule/tarball/expected.yml
 # Role: ansible-role-rhel-rke2-stig
-# Summary: Expected tarball install layout and audit rules per test host
-# Last Updated: 24 Dec 2026
+# Summary: Expected tarball install layout, audit rules and fapolicyd rules
+#   per test host
+# Last Updated: 25 Dec 2026
 # Classification: UNCLASSIFIED
 ###############################################################################
 rhel_rke2_stig_expected:
@@ -40,6 +41,11 @@ rhel_rke2_stig_expected:
       - /usr/bin/rke2
       - /usr/lib/systemd/system/rke2-
       - .service.env
+    fapolicyd_path_rules:
+      - "allow perm=execute all : path=/usr/local/bin/helm"
+      - "allow perm=execute all : path=/usr/local/bin/rke2"
+      - "allow perm=execute all : path=/usr/local/bin/rke2-killall.sh"
+      - "allow perm=execute all : path=/usr/local/bin/rke2-uninstall.sh"
     data_dirs:
       - {path: /var/lib/rancher/rke2, mode: '0755'}
       - {path: /var/lib/rancher/rke2/server, mode: '0700'}
@@ -78,9 +84,19 @@ rhel_rke2_stig_expected:
       - /usr/local/lib/systemd
       - /usr/lib/systemd/system/rke2-
       - .service.env
+    fapolicyd_path_rules:
+      - "allow perm=execute all : path=/usr/local/bin/helm"
+      - "allow perm=execute all : path=/opt/rke2/bin/rke2"
+      - "allow perm=execute all : path=/opt/rke2/bin/rke2-killall.sh"
+      - "allow perm=execute all : path=/opt/rke2/bin/rke2-uninstall.sh"
     data_dirs:
       - {path: /var/lib/rancher/rke2, mode: '0755'}
       - {path: /var/lib/rancher/rke2/server, mode: '0700'}
       - {path: /var/lib/rancher/rke2/agent, mode: '0755'}
       - {path: /var/lib/rancher/rke2/agent/etc, mode: '0700'}
       - {path: /var/lib/rancher/rke2/agent/containerd, mode: '0700'}
+rhel_rke2_stig_expected_fapolicyd_dir_rules: |
+  allow perm=any all : dir=/var/lib/rancher/
+  allow perm=any all : dir=/opt/cni/
+  allow perm=any all : dir=/run/k3s/
+  allow perm=any all : dir=/var/lib/kubelet/
