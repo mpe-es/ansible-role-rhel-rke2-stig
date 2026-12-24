@@ -161,7 +161,7 @@ selected automatically from the target's `ansible_distribution_major_version`:
 | Area | RHEL 9 (V2R10) | RHEL 10 (V1R1) |
 |------|---------------|----------------|
 | Audit rule IDs | RHEL-09-654010 - 654255 | RHEL-10-500300 - 500810 (50 rules) |
-| Identity-file audit | `-F path=<path> -F perm=wa` syscall pairs (b32/b64), plus a recursive `/etc/sudoers.d/` watch | Same pairs, without the recursive watch; some keys differ |
+| Identity-file audit | `-F path=<path> -F perm=wa` syscall pairs (b32/b64), plus watches on `/etc/sudoers.d/`, `/var/log/faillock` and `/var/log/lastlog` | Same pairs, without the added watches; some keys differ |
 | chmod audit | `chmod,fchmod,fchmodat` | adds `fchmodat2` syscall |
 | rename/delete audit | `rename,...,unlinkat` | adds `renameat2` syscall |
 | `all.rp_filter` | not required | RHEL-10-800130 (applied permissively; see below) |
@@ -1322,7 +1322,7 @@ Covers V2R9 (01 Jul 2026) and V2R10 (30 Sep 2026).
 | RHEL-09-411010 | Modified | CAT II | Maximum password lifetime raised from 60 to 180 days (role keeps 60) |
 | RHEL-09-654100, 654120 | Modified | CAT II | `gpasswd` and `passwd` audited for all users, key `identity` |
 | RHEL-09-654215 - 654245 | Modified | CAT II | Identity-file watches rewritten as syscall rules |
-| RHEL-09-654250, 654255 | Modified | CAT II | Login-record watches rewritten as syscall rules with an `auid` filter |
+| RHEL-09-654250, 654255 | Modified | CAT II | Login-record watches rewritten as syscall rules with an `auid` filter (role keeps the watches too) |
 
 **68 rules** modified (2 added, 3 removed). The other modified rules this role
 implements changed only in discussion text or sample command output.

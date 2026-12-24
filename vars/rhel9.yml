@@ -542,6 +542,8 @@ rhel_rke2_stig_audit_rules:
 
   # STIG ID: RHEL-09-654250    Group ID: V-258224
   # Severity: CAT II
+  # NOTE: the -w watch supplements the STIG rules, whose auid filter drops
+  #   writes made before a login session has an auid.
   - stig_id: "RHEL-09-654250"
     group_id: "V-258224"
     rule_title: >
@@ -552,9 +554,12 @@ rhel_rke2_stig_audit_rules:
     audit_rule: |
       -a always,exit -F arch=b32 -F path=/var/log/faillock -F perm=wa -F auid>=1000 -F auid!=unset -k logins
       -a always,exit -F arch=b64 -F path=/var/log/faillock -F perm=wa -F auid>=1000 -F auid!=unset -k logins
+      -w /var/log/faillock -p wa -k logins
 
   # STIG ID: RHEL-09-654255    Group ID: V-258225
   # Severity: CAT II
+  # NOTE: the -w watch supplements the STIG rules, whose auid filter drops
+  #   writes made before a login session has an auid.
   - stig_id: "RHEL-09-654255"
     group_id: "V-258225"
     rule_title: >
@@ -565,6 +570,7 @@ rhel_rke2_stig_audit_rules:
     audit_rule: |
       -a always,exit -F arch=b32 -F path=/var/log/lastlog -F perm=wa -F auid>=1000 -F auid!=unset -k logins
       -a always,exit -F arch=b64 -F path=/var/log/lastlog -F perm=wa -F auid>=1000 -F auid!=unset -k logins
+      -w /var/log/lastlog -p wa -k logins
 
 ###############################################################################
 # Kernel Module Blacklist - STIG required modules to disable

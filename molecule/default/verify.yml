@@ -197,13 +197,19 @@
           Rendered {{ audit_rules_count.stdout }} of
           {{ rhel_rke2_stig_audit_rules | length }} dataset audit rule entries.
 
-    - name: RHEL-09-654220 | Verify the sudoers.d rules and the recursive watch
+    - name: RHEL-09-654xxx | Verify STIG rules and supplemental watches are both present
       ansible.builtin.command:
         cmd: grep -Fxq -- "{{ item }}" /etc/audit/rules.d/20-stig.rules
       loop:
         - "-a always,exit -F arch=b32 -F path=/etc/sudoers.d -F perm=wa -k identity"
         - "-a always,exit -F arch=b64 -F path=/etc/sudoers.d -F perm=wa -k identity"
         - "-w /etc/sudoers.d/ -p wa -k identity"
+        - "-a always,exit -F arch=b32 -F path=/var/log/faillock -F perm=wa -F auid>=1000 -F auid!=unset -k logins"
+        - "-a always,exit -F arch=b64 -F path=/var/log/faillock -F perm=wa -F auid>=1000 -F auid!=unset -k logins"
+        - "-a always,exit -F arch=b32 -F path=/var/log/lastlog -F perm=wa -F auid>=1000 -F auid!=unset -k logins"
+        - "-a always,exit -F arch=b64 -F path=/var/log/lastlog -F perm=wa -F auid>=1000 -F auid!=unset -k logins"
+        - "-w /var/log/faillock -p wa -k logins"
+        - "-w /var/log/lastlog -p wa -k logins"
       changed_when: false
 
     - name: RHEL-09-654xxx | Verify audit rules file permissions

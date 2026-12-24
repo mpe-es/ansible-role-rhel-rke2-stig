@@ -20,7 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   follow DISA's rewritten text (RHEL-09-654100, 654120, and 654215 through
   654255). The recursive `/etc/sudoers.d/` watch stays alongside the new
   RHEL-09-654220 rules, which do not record a `chmod` or a non-creating write to
-  a file already in that directory. On a node whose audit configuration is
+  a file already in that directory. The `/var/log/faillock` and
+  `/var/log/lastlog` watches stay for the same reason: the new `auid` filter on
+  RHEL-09-654250 and 654255 drops writes made before a login session has an
+  `auid`, failed logins included. On a node whose audit configuration is
   already immutable (`-e 2`), the new rules need a reboot, and the role fails
   with that message unless `rhel_rke2_stig_audit_immutable_pending_is_fatal` is
   `false`.
