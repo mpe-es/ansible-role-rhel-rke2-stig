@@ -23,7 +23,7 @@ platforms:
     # Rocky's full repos preconfigured (GPG keys included), so no external
     # repos or key fetches are needed in prepare.yml. quay.io avoids Docker Hub
     # anonymous pull limits.
-    image: quay.io/rockylinux/rockylinux:9-ubi-init@sha256:984b51198db21614eac55492364ce6ef6151d663a44d98449b4a35e591c15d66
+    image: quay.io/rockylinux/rockylinux:9-ubi-init@sha256:92924525c5f704fdc62ad5c5b935e1ed2f48bd99e800d1f9492d9fe43fa9eb57
     pre_build_image: true
     privileged: true
     command: /usr/sbin/init
