@@ -14,19 +14,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   from the tarball (#98). With `tarball`, the RKE2 audit rules watch the
   binaries, units and env files where the installer puts them for that prefix,
   plus `/etc/systemd/system/rke2-*.service`. A new `rke2_binary` watch records
-  each open of the `rke2` binary for writing and each change to its attributes. Any other method, or a prefix that is not a
-  normalized absolute path, fails before the role changes the host. With `rpm`,
-  the default, `10-rke2-server.rules` renders byte for byte as before. A
-  `tarball` Molecule scenario covers both prefixes and runs in CI. A `tarball`
-  rule whose directory does not exist yet, or is not a directory, is left out
-  with a warning, so the rest of the ruleset still loads. With `tarball` that
-  includes the `/usr/local/bin/kubectl` and `/usr/local/bin/helm` rules, since
-  `/usr/local/bin` is missing when `/usr/local` is a separate, empty mount. For fapolicyd, `tarball` adds a path allow
-  for each of the three RKE2 binaries to `60-rke2.rules`, and the role writes
-  `80-rke2.rules` with the installer's four directory allows. The README
-  documents the path allows as an RHEL-09-433016 (RHEL-10-200602) exception.
-  With `rpm`, `60-rke2.rules` renders as before and the role never writes
-  `80-rke2.rules`.
+  each open of the `rke2` binary for writing and each change to its attributes.
+  Any other method, or a prefix that is not a normalized absolute path, fails
+  before the role changes the host. With `rpm`, the default,
+  `10-rke2-server.rules` renders byte for byte as before. A `tarball` Molecule
+  scenario covers both prefixes and runs in CI. A `tarball` rule whose directory
+  does not exist yet, or is not a directory, is left out with a warning, so the
+  rest of the ruleset still loads. With `tarball` that includes the
+  `/usr/local/bin/kubectl` and `/usr/local/bin/helm` rules, since
+  `/usr/local/bin` is missing when `/usr/local` is a separate, empty mount. For
+  fapolicyd, `tarball` adds a path allow for each of the three RKE2 binaries to
+  `60-rke2.rules`, and the role writes `80-rke2.rules` with the installer's four
+  directory allows. The README documents the path allows as an RHEL-09-433016
+  (RHEL-10-200602) exception. With `rpm`, `60-rke2.rules` renders as before and
+  the role never writes `80-rke2.rules`.
 
 ### Changed
 
