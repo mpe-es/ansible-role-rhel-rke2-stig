@@ -86,6 +86,18 @@
   when: auditd_active.rc == 0
   listen: Reload auditd rules
 
+- name: Warn that the audit load stopped at a missing path
+  ansible.builtin.debug:
+    msg: >-
+      WARNING: augenrules --load stopped at a rule whose path is missing
+      ({{ augenrules_load.stderr | trim }}), so the audit rules after it are not
+      loaded until a later load gets past it.
+  when:
+    - auditd_active.rc == 0
+    - augenrules_load.rc != 0
+    - not augenrules_load.failed
+  listen: Reload auditd rules
+
 # audit-rules.service loads /etc/audit/rules.d at BOOT. On a node whose baked ruleset was
 # broken, that unit is already `failed` by the time this role runs - and a successful
 # augenrules reload here does NOT clear it, because systemd keeps the failed state until it
@@ -99,8 +111,7 @@
   failed_when: false
   when:
     - auditd_active.rc == 0
-    - augenrules_load is defined
-    - not (augenrules_load.failed | default(false))
+    - augenrules_load.rc == 0
   listen: Reload auditd rules
 
 # This handler only runs when something notified it, i.e. a rules file CHANGED this

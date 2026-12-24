@@ -14,12 +14,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   from the tarball (#98). With `tarball`, the RKE2 audit rules watch the
   binaries, units and env files where the installer puts them for that prefix,
   plus `/etc/systemd/system/rke2-*.service`. A new `rke2_binary` watch records
-  any write to the `rke2` binary. Any other method, or a prefix that is not a
+  each open of the `rke2` binary for writing and each change to its attributes. Any other method, or a prefix that is not a
   normalized absolute path, fails before the role changes the host. With `rpm`,
   the default, `10-rke2-server.rules` renders byte for byte as before. A
   `tarball` Molecule scenario covers both prefixes and runs in CI. A `tarball`
-  rule whose directory does not exist yet is left out with a warning, so the
-  rest of the ruleset still loads. For fapolicyd, `tarball` adds a path allow
+  rule whose directory does not exist yet, or is not a directory, is left out
+  with a warning, so the rest of the ruleset still loads. With `tarball` that
+  includes the `/usr/local/bin/kubectl` and `/usr/local/bin/helm` rules, since
+  `/usr/local/bin` is missing when `/usr/local` is a separate, empty mount. For fapolicyd, `tarball` adds a path allow
   for each of the three RKE2 binaries to `60-rke2.rules`, and the role writes
   `80-rke2.rules` with the installer's four directory allows. The README
   documents the path allows as an RHEL-09-433016 (RHEL-10-200602) exception.
@@ -116,7 +118,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `/var/lib/rancher/rke2/server`, `agent/etc` and `agent/containerd`, which do
   not exist until then, so `augenrules` dropped every later rule and `-e 2`.
   The role now creates `/var/lib/rancher/rke2` and those data directories when
-  they are absent, and never changes one that exists.
+  they are absent, and never changes one that exists. Creating one reloads the
+  audit rules, so a host whose rule files were already current gets a complete
+  load.
 - A changed fapolicyd rule file never reached the running daemon, for both
   install methods (#98). The handler ran `fapolicyd-cli --update`, which
   refreshes only the trust database, so a changed `60-rke2.rules` took effect
@@ -133,6 +137,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   succeeds. The audit and fapolicyd checks and the sshd, NetworkManager, sssd,
   pcscd and postfix handlers now print their errors and continue, and one
   handler at the end of the file fails the play, naming each one that failed.
+  The stale boot-time `audit-rules.service` failure is cleared only after a load
+  that succeeded; a load that stopped at a missing path, which the handler still
+  tolerates, now prints a `WARNING:` instead.
+- Running the role in check mode with the `audit` tag failed at the report of
+  delegated audit rules (#98): the delegation command is skipped in check mode,
+  so its output is empty. The report is now skipped with it.
 
 ### Security
 

@@ -166,8 +166,11 @@ Play order:
 3. Start `rke2-server` or `rke2-agent`.
 
 If the role runs before the install, it leaves out each tarball rule whose
-directory does not exist yet and prints a `WARNING:` naming them. One such rule
-would stop the audit load there and drop every later rule, `-e 2` included.
+directory does not exist yet, or is not a directory, and prints a `WARNING:`
+naming them. One such rule would stop the audit load there and drop every later
+rule, `-e 2` included. With `tarball` this also covers the `/usr/local/bin/kubectl`
+and `/usr/local/bin/helm` rules: `/usr/local/bin` can be missing when `/usr/local`
+is a separate, empty mount, which is when the installer picks `/opt/rke2`.
 After installing RKE2, run the role again to add the rules. Where audit is
 immutable by then, the new rules load only at the next reboot, as described
 below. `rpm` installs are never filtered.
@@ -382,7 +385,8 @@ install methods: `/var/lib/rancher/rke2` (`0755`) and its `server`, `agent`,
 `agent/etc` and `agent/containerd` (`0700`), all `root:root`. A directory that
 already exists keeps its mode and owner. Without them, on a host where RKE2 has
 never started, `augenrules` stops at the first watch beneath a missing
-directory and drops every rule after it, `-e 2` included.
+directory and drops every rule after it, `-e 2` included. Creating one reloads
+the audit rules, even when no rules file changed.
 
 After `rke2-uninstall.sh`, run the role again or remove
 `/etc/audit/rules.d/10-rke2-server.rules`. The uninstall removes the data
@@ -1325,11 +1329,13 @@ and every Rancher upgrade replaces the binary in place.
 
 #### Compensating Controls
 
-1. **Binary write watch:** the `rke2_binary` audit rule records every write or
-   attribute change to `<bin>/rke2`. It has no `auid` filter, so it also records
-   writes by system services. It watches `rke2` only, not the two scripts
+1. **Binary write watch:** the `rke2_binary` audit rule (`-p wa`) records each
+   open of `<bin>/rke2` for writing and each change to its attributes, not each
+   write call. It has no `auid` filter, so it also records system services. It
+   watches `rke2` only, not the two scripts
 2. **Execution audit:** the `rke2_exec` audit rules record each run of the three
-   binaries by a login user
+   binaries by a user whose login UID is 1000 or higher. Runs from a direct root
+   login (login UID 0) or by a service with no login UID are not recorded
 3. **Write access:** the installer lays out every file and directory from the
    release tarball as `root:root` with no group or other write. The role does not
    enforce this; verify it with
@@ -1342,10 +1348,15 @@ and every Rancher upgrade replaces the binary in place.
 
 #### Remediation Path
 
+The exception ends only when the three path rules are gone. Adding the binaries
+to the trust database does not end it: the rules match whether or not the file
+is trusted. The role has no option to leave them out and rewrites
+`60-rke2.rules` on each run.
+
 | Condition | Action |
 |-----------|--------|
-| **Trust database** | Add the three binaries to the fapolicyd trust database (`fapolicyd-cli --file add`, then `fapolicyd-cli --update`), and have the upgrade plan refresh the entries after each upgrade. That adds a hash check only with `integrity = sha256` (or `ima`) |
-| **RPM install** | Install RKE2 from the RPMs, so upgrades keep the RPM database current, and set `rhel_rke2_stig_rke2_install_method: rpm` |
+| **RPM install** (the remediation the role supports) | Install RKE2 from the RPMs, so upgrades keep the RPM database current, and set `rhel_rke2_stig_rke2_install_method: rpm`. The role then writes none of the three rules |
+| **Site-managed fapolicyd rules** | Set `rhel_rke2_stig_fapolicyd_enabled: false`, which also stops the role writing its other fapolicyd rules (`60-rke2.rules` and `80-rke2.rules`). The site then needs trust entries for the three binaries (`fapolicyd-cli --file add`, then `fapolicyd-cli --update`), refreshed after each upgrade, and `integrity = sha256` (or `ima`) for a hash check |
 
 #### Documentation Template for ISSO
 
@@ -1368,17 +1379,20 @@ subject, whether or not it is in the trust database, and no fapolicyd
 integrity setting applies to it.
 
 Compensating Controls:
-- rke2_binary audit watch records every write to the rke2 binary (not the
-  two scripts)
-- rke2_exec audit rules record each run by a login user
+- rke2_binary audit watch records each open of the rke2 binary for writing
+  and each attribute change (not the two scripts)
+- rke2_exec audit rules record each run by a user with a login UID of 1000
+  or higher; a direct root login is not recorded
 - The installer lays the binaries out root:root with no group or other write;
   verified on this system with stat
 - AIDE checks the binaries ([full attributes under /usr/local | content only
   under /opt/rke2])
 
-Remediation Path: Add the binaries to the fapolicyd trust database and refresh
-it after each upgrade (a hash check applies only with integrity = sha256 or
-ima), or install RKE2 from the RPMs.
+Remediation Path: The exception ends only when the three path rules are gone.
+Trust database entries do not end it, because the rules match whether or not
+the file is trusted. The role rewrites the rules on each run and has no option
+to leave them out; the remediation it supports is installing RKE2 from the
+RPMs (rhel_rke2_stig_rke2_install_method: rpm).
 
 Risk Acceptance: [ISSO Signature and Date]
 ```

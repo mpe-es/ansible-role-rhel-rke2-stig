@@ -53,9 +53,14 @@ rhel_rke2_stig_rke2_unit_watch_paths: >-
      if rhel_rke2_stig_rke2_install_method == 'tarball'
      else rhel_rke2_stig_rke2_rpm_unit_watch_paths }}
 
+rhel_rke2_stig_rke2_local_tool_paths:
+  - /usr/local/bin/kubectl
+  - /usr/local/bin/helm
+
 # The binary watch path is one of the exec paths.
 rhel_rke2_stig_rke2_rule_paths: >-
-  {{ rhel_rke2_stig_rke2_exec_paths + rhel_rke2_stig_rke2_unit_watch_paths }}
+  {{ rhel_rke2_stig_rke2_exec_paths + rhel_rke2_stig_rke2_unit_watch_paths
+     + rhel_rke2_stig_rke2_local_tool_paths }}
 rhel_rke2_stig_rke2_gated_dirs: >-
   {{ rhel_rke2_stig_rke2_rule_paths | map('dirname') | unique
      if rhel_rke2_stig_rke2_install_method == 'tarball' else [] }}

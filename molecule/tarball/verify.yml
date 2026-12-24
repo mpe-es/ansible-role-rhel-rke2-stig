@@ -7,7 +7,7 @@
 # Last Updated: 25 Dec 2026
 # Classification: UNCLASSIFIED
 ###############################################################################
-- name: Verify validation under tag selection
+- name: Verify tag-selected runs of the role
   hosts: tarball-usr-local
   gather_facts: false
   tasks:
@@ -32,6 +32,68 @@
         tagged_run.rc == 0
         or 'Validate RKE2 install method and tarball prefix' not in tagged_run.stdout
         or 'rhel_rke2_stig_rke2_install_method must be' not in (tagged_run.stdout ~ tagged_run.stderr)
+
+    - name: Run the role in check mode with --tags audit
+      ansible.builtin.command:
+        argv:
+          - ansible-playbook
+          - --inventory
+          - "{{ inventory_dir }}"
+          - --limit
+          - "{{ inventory_hostname }}"
+          - --check
+          - --tags
+          - audit
+          - "{{ playbook_dir }}/tags.yml"
+      delegate_to: localhost
+      register: check_run
+      changed_when: false
+      failed_when: check_run.rc != 0
+
+    - name: Remove one RKE2 data directory
+      ansible.builtin.file:
+        path: /var/lib/rancher/rke2/agent/etc
+        state: absent
+
+    - name: Run the role with --tags audit
+      ansible.builtin.command:
+        argv:
+          - ansible-playbook
+          - --inventory
+          - "{{ inventory_dir }}"
+          - --limit
+          - "{{ inventory_hostname }}"
+          - --tags
+          - audit
+          - "{{ playbook_dir }}/tags.yml"
+      delegate_to: localhost
+      environment:
+        ANSIBLE_STDOUT_CALLBACK: ansible.posix.json
+        ANSIBLE_CALLBACKS_ENABLED: ansible.posix.json
+      register: dir_run
+      changed_when: false
+
+    - name: Verify recreating the directory alone reloads the audit rules
+      vars:
+        dir_run_tasks: "{{ (dir_run.stdout | from_json).plays | map(attribute='tasks') | flatten }}"
+        dir_run_results: >-
+          {{ dir_run_tasks | map(attribute='task.name')
+             | zip(dir_run_tasks | map(attribute='hosts')
+                   | map(attribute=inventory_hostname, default={})) | list }}
+        created: >-
+          {{ dir_run_results | selectattr('0', 'search', 'Create the missing RKE2 data directories$')
+             | map(attribute='1.changed') | list }}
+        rendered: >-
+          {{ dir_run_results | selectattr('0', 'search', 'Deploy RKE2-specific audit rules$')
+             | map(attribute='1.changed') | list }}
+        audit_handler: >-
+          {{ dir_run_results | selectattr('0', 'search', 'Check if auditd is running$') | list }}
+      ansible.builtin.assert:
+        that:
+          - created == [true]
+          - rendered == [false]
+          - audit_handler | length == 1
+        fail_msg: "{{ dir_run_results | map('first') | list }}"
 
 - name: Verify
   hosts: all
@@ -62,6 +124,7 @@
         that:
           - rke2_rule_lines | select('search', '-k rke2_(exec|binary|service)$') | list == expected.rke2_rules
           - "'-w /etc/rancher/ -p wa -k k8s_config' in rke2_rule_lines"
+          - rke2_rule_lines | select('search', 'path=/usr/local/bin/(kubectl|helm) ') | list == expected.local_tool_rules
           - rke2_audit_file.stat.mode == '0640'
         fail_msg: >-
           mode {{ rke2_audit_file.stat.mode }}; RKE2 rules

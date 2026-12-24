@@ -33,6 +33,7 @@
             rke2_rule_lines | select('search', '-k rke2_(exec|binary|service)$') | list
             == expected.rke2_rules_before_install
           - "'-w /etc/rancher/ -p wa -k k8s_config' in rke2_rule_lines"
+          - rke2_rule_lines | select('search', 'path=/usr/local/bin/(kubectl|helm) ') | list == expected.local_tool_rules
         fail_msg: >-
           RKE2 rules {{ rke2_rule_lines | select('search', '-k rke2_(exec|binary|service)$') | list }}
 

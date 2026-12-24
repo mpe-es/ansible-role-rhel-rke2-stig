@@ -1033,7 +1033,7 @@
       {{ (rhel_rke2_stig_audit_delegate.stdout | from_json).restored_count }}.
       {{ (rhel_rke2_stig_audit_delegate.stdout | from_json).delegated
          | map(attribute='provided_by') | list | sort | join(', ') }}
-  when: rhel_rke2_stig_audit_delegate.stdout is defined
+  when: rhel_rke2_stig_audit_delegate is not skipped
   tags:
     - RHEL-09-654010
     - audit
@@ -1272,6 +1272,7 @@
       loop_control:
         label: "{{ item.item.path }}"
       when: not item.stat.exists
+      notify: Reload auditd rules
 
 - name: RKE2-AUDIT | Write the RKE2 audit rules whose directories exist
   tags:
@@ -1292,8 +1293,10 @@
     - name: RKE2-AUDIT | Record the missing rule directories
       ansible.builtin.set_fact:
         rhel_rke2_stig_rke2_missing_dirs: >-
-          {{ rhel_rke2_stig_rke2_gated_dir_stat.results
-             | rejectattr('stat.exists') | map(attribute='item') | list }}
+          {{ rhel_rke2_stig_rke2_gated_dirs
+             | zip(rhel_rke2_stig_rke2_gated_dir_stat.results
+                   | map(attribute='stat.isdir', default=false))
+             | rejectattr('1') | map('first') | list }}
 
     - name: RKE2-AUDIT | Deploy RKE2-specific audit rules
       ansible.builtin.template:
@@ -1315,10 +1318,10 @@
         msg: >-
           WARNING: audit rules were not written for
           {{ rhel_rke2_stig_rke2_omitted_paths | join(', ') }} because these
-          directories do not exist:
-          {{ rhel_rke2_stig_rke2_missing_dirs | join(', ') }}. Once RKE2 is
-          installed there, run this role again. If audit is immutable by then,
-          that run stops at the immutable check (it only warns when
+          paths are not directories:
+          {{ rhel_rke2_stig_rke2_missing_dirs | join(', ') }}. Once they are,
+          run this role again. If audit is immutable by then,
+          that run fails on the immutable check (it only warns when
           rhel_rke2_stig_audit_immutable_pending_is_fatal is false) and a
           reboot loads the rules.
       register: rhel_rke2_stig_rke2_omitted_warning

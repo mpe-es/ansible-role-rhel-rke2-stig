@@ -32,7 +32,9 @@
 
 ## Audit kubectl execution
 -a always,exit -F path=/usr/bin/kubectl -F perm=x -F auid>=1000 -F auid!=unset -k kubectl_exec
+{% if '/usr/local/bin' not in rhel_rke2_stig_rke2_missing_dirs %}
 -a always,exit -F path=/usr/local/bin/kubectl -F perm=x -F auid>=1000 -F auid!=unset -k kubectl_exec
+{% endif %}
 
 ## Audit crictl (container runtime) execution
 -a always,exit -F path=/usr/bin/crictl -F perm=x -F auid>=1000 -F auid!=unset -k container_runtime
@@ -83,7 +85,9 @@
 
 ## Audit helm execution (if installed)
 -a always,exit -F path=/usr/bin/helm -F perm=x -F auid>=1000 -F auid!=unset -k helm_exec
+{% if '/usr/local/bin' not in rhel_rke2_stig_rke2_missing_dirs %}
 -a always,exit -F path=/usr/local/bin/helm -F perm=x -F auid>=1000 -F auid!=unset -k helm_exec
+{% endif %}
 
 ###############################################################################
 ## CONTAINER SECURITY AUDIT RULES (DoD Container STIG)
