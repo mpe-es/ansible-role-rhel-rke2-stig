@@ -331,6 +331,7 @@ System Security Officer (ISSO) and documented in the System Security Plan (SSP).
 | [RHEL-09-215025](#rhel-09-215025--rhel-09-215045-nfs-utils-and-gssproxy) | V-257828 | CAT II | nfs-utils must not be installed | Required for Longhorn CSI storage |
 | [RHEL-09-215045](#rhel-09-215025--rhel-09-215045-nfs-utils-and-gssproxy) | V-257832 | CAT II | gssproxy must not be installed | Dependency of nfs-utils |
 | [RHEL-09-215105](#rhel-09-215105-fips-cryptographic-policy) | V-258241 | CAT I | FIPS systemwide crypto policy | Only if the site sets `FIPS:AD-SUPPORT` |
+| [RHEL-09-672020](#rhel-09-215105-fips-cryptographic-policy) | V-258236 | CAT I | Crypto policy must not be overridden | Only if the site sets `FIPS:AD-SUPPORT` |
 
 ---
 
@@ -1062,7 +1063,8 @@ Risk Acceptance: [ISSO Signature and Date]
 | **Group ID** | V-258241 |
 | **Severity** | CAT I (High) |
 | **Rule Title** | RHEL 9 must implement a FIPS 140-3-compliant systemwide cryptographic policy |
-| **Status** | COMPLIANT by default; EXCEPTION REQUIRED if the site sets `FIPS:AD-SUPPORT` |
+| **Related** | RHEL-09-672020 (V-258236, CAT I), crypto policy must not be overridden |
+| **Status** | Default applies DISA's fix text (see the assessor note); EXCEPTION REQUIRED for both rules if the site sets `FIPS:AD-SUPPORT` |
 
 #### STIG Requirement
 
@@ -1070,13 +1072,29 @@ Risk Acceptance: [ISSO Signature and Date]
 that a FIPS subpolicy (`FIPS:<SUBPOLICY-NAME>`) was not a finding. V2R10 removed
 that note, so any other value is a CAT I finding.
 
+The check also reads the `hash` and `min_rsa_size` lines in
+`/etc/crypto-policies/state/CURRENT.pol` and treats any `SHA1` as a finding.
+
+> **Assessor note:** Under plain `FIPS`, the crypto-policies package tested on
+> Rocky Linux 9 (`20260714-1.git65b74f7.el9`) also prints a `hash@rpm` line that
+> includes `SHA1`. That entry comes from the vendor's `FIPS` policy and applies
+> only to RPM. The `hash` line has no `SHA1`.
+
+**RHEL-09-672020** requires every file in `/etc/crypto-policies/back-ends/` except
+`nss.config` to link to `/usr/share/crypto-policies/FIPS`. Setting any subpolicy
+replaces those links with generated files. The STIG calls that a finding that
+needs an Authorizing Official exception.
+
+On RHEL 10, the matching V1R1 rules are RHEL-10-300010 (V-281008) and
+RHEL-10-300090 (V-281016), both CAT I.
+
 #### This Role's Setting
 
 ```yaml
-# Default: compliant with V2R10
+# Default: the value the STIG fix text sets
 rhel_rke2_stig_crypto_policy: "FIPS"
 
-# Site override for Active Directory interoperability: CAT I exception required
+# Site override for Active Directory interoperability: two CAT I exceptions required
 rhel_rke2_stig_crypto_policy: "FIPS:AD-SUPPORT"
 
 # Leave the crypto policy to the base STIG profile
@@ -1126,6 +1144,9 @@ update-crypto-policies --show
 
 cat /etc/crypto-policies/back-ends/krb5.config
 # Shows the permitted Kerberos encryption types
+
+ls -l /etc/crypto-policies/back-ends/
+# Expected: links to /usr/share/crypto-policies/FIPS, except nss.config
 ```
 
 #### Documentation Template for ISSO
@@ -1134,8 +1155,9 @@ cat /etc/crypto-policies/back-ends/krb5.config
 STIG Exception Request
 
 System: [System Name]
-STIG ID: RHEL-09-215105 (CAT I)
-Control: FIPS 140-3-compliant systemwide cryptographic policy
+STIG IDs: RHEL-09-215105 (CAT I), RHEL-09-672020 (CAT I)
+Controls: FIPS 140-3-compliant systemwide cryptographic policy; crypto policy
+must not be overridden
 Configured value: FIPS:AD-SUPPORT
 
 Operational Requirement: The system authenticates to Active Directory, whose

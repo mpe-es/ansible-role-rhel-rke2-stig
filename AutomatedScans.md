@@ -15,9 +15,10 @@ accurate compliance assessments.
 > listed above. When the `scap-security-guide` package is updated, this analysis
 > must be re-evaluated against the new data stream content.
 >
-> **V2R10 (30 Sep 2026):** DISA has since retired RHEL-09-215030 (ypserv) and
-> RHEL-09-215065 (quagga). Their manual checks are removed below. The rest of
-> this analysis still reflects V2R7.
+> **Retired since V2R7:** RHEL-09-255130 (SSH compression) in V2R9, and
+> RHEL-09-215030 (ypserv) and RHEL-09-215065 (quagga) in V2R10. The manual
+> checks for the last two are removed below. The rest of this analysis still
+> reflects V2R7.
 
 ### Summary
 
@@ -528,8 +529,9 @@ Any findings for these rules should be marked as **false positives**.
 | RHEL-09-654096 | Deprecated in V2R7 | Superseded by RHEL-09-654097 |
 | RHEL-09-654260 | Deprecated in V2R7 | Merged with other audit controls |
 
-RHEL-09-215030 and RHEL-09-215065 were retired in V2R10. Treat scanner findings
-for either one the same way.
+RHEL-09-255130 was retired in V2R9, and RHEL-09-215030 and RHEL-09-215065 in
+V2R10. Treat a finding for any of them from an older scanner baseline the same
+way.
 
 **Handling:** When reviewing OpenSCAP scan results, filter out findings for these
 STIG IDs. Document that these are false positives due to scanner version lag.

@@ -12,7 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **BREAKING:** `rhel_rke2_stig_crypto_policy` now defaults to `FIPS` instead of
   `FIPS:AD-SUPPORT`, on RHEL 9 and RHEL 10. RHEL 9 STIG V2R10 dropped the note
   that accepted FIPS subpolicies, so any value other than `FIPS` is a CAT I
-  finding (RHEL-09-215105). Plain `FIPS` removes the AES-SHA1 Kerberos encryption
+  finding (RHEL-09-215105). A subpolicy also breaks the back-end links that
+  RHEL-09-672020 (CAT I) checks. Plain `FIPS` removes the AES-SHA1 Kerberos encryption
   types. Sites that need them for Active Directory must set
   `rhel_rke2_stig_crypto_policy: "FIPS:AD-SUPPORT"` before upgrading and document
   the exception; the README has a template.
