@@ -10,9 +10,9 @@ ansible-compat==26.3.0 \
     # via
     #   ansible-lint
     #   molecule
-ansible-core==2.21.6 \
-    --hash=sha256:3fa05b4b1af69f2fa19b49dde8edd5a23e693c2c1c3bda2d85fce73bd6cfc36d \
-    --hash=sha256:c1fc3cbe821176ba4227b1cae8c748e1d28d42dde605e807d23c58f71b6d1a74
+ansible-core==2.21.7 \
+    --hash=sha256:59befcde2782d45f69a47bee3d4451aa4d919be3fc83e97a4c4a334db62c6337 \
+    --hash=sha256:82ceaded82b8a4de1b7a76c3eb04014b99c009bb85c5f07c0288ab58fbdb719e
     # via
     #   -r requirements.in
     #   ansible-compat
