@@ -217,12 +217,17 @@
         - "-w /var/log/lastlog -p wa -k logins"
       changed_when: false
 
+    - name: RHEL-09-654xxx | Create the delegation fixture directory
+      ansible.builtin.file:
+        path: /root/delegate-fixture/base
+        state: directory
+        mode: '0700'
+
     - name: RHEL-09-654xxx | Create a base-profile fixture for the delegation helper
       ansible.builtin.copy:
         dest: "/root/delegate-fixture/{{ item.name }}"
         content: "-a always,exit -F arch=b64 -S chown -F auid>=1000 -F auid!={{ item.auid }} -F key=perm_mod\n"
         mode: '0600'
-        directory_mode: '0700'
       loop:
         - {name: base/unset.rules, auid: unset}
         - {name: base/minus.rules, auid: "-1"}
