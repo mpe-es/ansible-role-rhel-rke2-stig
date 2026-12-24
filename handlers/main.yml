@@ -27,11 +27,15 @@
   when: fapolicyd_active.rc == 0
   listen: Reload fapolicyd rules
 
-- name: Print the fapolicyd rules load error
-  ansible.builtin.debug:
+- name: Fail if the fapolicyd rules did not load
+  ansible.builtin.fail:
     msg: >-
-      {{ ['`fagenrules --load` exited ' ~ fagenrules_load.rc ~ '; fapolicyd keeps its previous rules.']
-         + fagenrules_load.stdout_lines + fagenrules_load.stderr_lines }}
+      `fagenrules --load` exited {{ fagenrules_load.rc }}, so fapolicyd may still
+      be running its previous rules. Running the role again does not retry the
+      load: fix the cause, then run `fagenrules --load`. Output:
+      {{ (fagenrules_load.stdout_lines + fagenrules_load.stderr_lines) | join(' | ') }}
+  register: fagenrules_load_failure
+  ignore_errors: true
   when:
     - fapolicyd_active.rc == 0
     - fagenrules_load.rc != 0
@@ -71,13 +75,14 @@
   # The RKE2 audit rules watch runtime paths (/etc/rancher, /var/lib/rancher/...,
   # /run/k3s/..., rke2 unit files) that do not exist until RKE2 is installed. When
   # this role runs as a build-time pre-stage (golden image) rather than runtime
-  # enforcement on a live node, augenrules loads every other rule but returns rc=1
-  # for those missing-path watches; they activate once their paths exist. Tolerate
-  # ONLY that missing-path case - any other augenrules error (e.g. a malformed
-  # rule) still fails. Mirrors the build/container tolerance on "Reload sysctl".
+  # enforcement on a live node, augenrules stops at the first missing-path watch
+  # and returns rc=1. Tolerate ONLY that missing-path case - any other augenrules
+  # error (e.g. a malformed rule) still fails. Mirrors the build/container
+  # tolerance on "Reload sysctl".
   failed_when:
     - augenrules_load.rc != 0
     - "'No such file or directory' not in augenrules_load.stderr"
+  ignore_errors: true
   when: auditd_active.rc == 0
   listen: Reload auditd rules
 
@@ -112,6 +117,8 @@
       rules, then re-run to verify. Set
       rhel_rke2_stig_audit_immutable_pending_is_fatal=false to downgrade this to a
       warning if you are staging changes for a later maintenance reboot.
+  register: audit_immutable_pending
+  ignore_errors: true
   when:
     - auditd_active.rc == 0
     - audit_immutable_pre.stdout | default('') | trim == '2'
@@ -181,24 +188,14 @@
       and the audit configuration is still mutable. Compare `auditctl -l` against
       /etc/audit/audit.rules and check the augenrules output for "Error sending add
       rule data request" to find the offending rule.
+  register: audit_load_incomplete
+  ignore_errors: true
   when:
     - auditd_active.rc == 0
     - audit_immutable_pre.stdout | default('') | trim != '2'
     - audit_rules_request_immutable.stdout | default('no') | trim == 'yes'
     - audit_immutable_post.stdout | default('') | trim != '2'
   listen: Reload auditd rules
-
-# Handlers run in file order and the audit ones can fail the host, so the
-# fapolicyd load is defined before them and this check after them (#98).
-- name: Fail if the fapolicyd rules did not load
-  ansible.builtin.fail:
-    msg: >-
-      `fagenrules --load` exited {{ fagenrules_load.rc }}, so fapolicyd is still
-      running its previous rules. The error is printed by the handler above.
-  when:
-    - fapolicyd_active.rc == 0
-    - fagenrules_load.rc != 0
-  listen: Reload fapolicyd rules
 
 ###############################################################################
 # Sysctl Handlers - Kernel Parameter Tuning
@@ -302,3 +299,28 @@
   changed_when: true
   when: postfix_active.rc == 0
   listen: Reload postfix
+
+###############################################################################
+# Rules Handler Failures
+###############################################################################
+# Must stay the last handler: a failed host runs no later handler, so the rules
+# handlers above only report their errors (ignore_errors) and this fails the host.
+- name: Fail if the audit or fapolicyd rules did not apply
+  vars:
+    rules_handler_results:
+      fagenrules --load: "{{ fagenrules_load_failure | default({}) }}"
+      augenrules --load: "{{ augenrules_load | default({}) }}"
+      audit immutable, reboot pending: "{{ audit_immutable_pending | default({}) }}"
+      audit load stopped before -e 2: "{{ audit_load_incomplete | default({}) }}"
+    rules_handler_failures: >-
+      {{ rules_handler_results | dict2items
+         | selectattr('value.failed', 'defined') | selectattr('value.failed')
+         | map(attribute='key') | list }}
+  ansible.builtin.fail:
+    msg: >-
+      Rules handlers failed on this host: {{ rules_handler_failures | join('; ') }}.
+      Each error is printed above, marked "...ignoring".
+  when: rules_handler_failures | length > 0
+  listen:
+    - Reload auditd rules
+    - Reload fapolicyd rules
