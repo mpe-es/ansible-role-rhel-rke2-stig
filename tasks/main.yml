@@ -1076,7 +1076,7 @@
     src: 60-rke2.rules.j2
     dest: /etc/fapolicyd/rules.d/60-rke2.rules
     owner: root
-    group: root
+    group: fapolicyd
     mode: '0644'
   notify: Reload fapolicyd rules
   when: rhel_rke2_stig_fapolicyd_enabled | default(true)
@@ -1090,7 +1090,7 @@
     src: 80-rke2.rules
     dest: /etc/fapolicyd/rules.d/80-rke2.rules
     owner: root
-    group: root
+    group: fapolicyd
     mode: '0644'
   notify: Reload fapolicyd rules
   when:

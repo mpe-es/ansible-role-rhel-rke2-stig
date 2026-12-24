@@ -50,6 +50,45 @@
       changed_when: false
       failed_when: check_run.rc != 0
 
+    - name: Reset /etc/fapolicyd ownership as the fapolicyd tmpfiles entry does at boot
+      ansible.builtin.command:
+        argv:
+          - systemd-tmpfiles
+          - --create
+          - /usr/lib/tmpfiles.d/fapolicyd.conf
+      changed_when: true
+
+    - name: Run the role in check mode with --tags fapolicyd
+      ansible.builtin.command:
+        argv:
+          - ansible-playbook
+          - --inventory
+          - "{{ inventory_dir }}"
+          - --limit
+          - "{{ inventory_hostname }}"
+          - --check
+          - --tags
+          - fapolicyd
+          - "{{ playbook_dir }}/tags.yml"
+      delegate_to: localhost
+      environment:
+        ANSIBLE_STDOUT_CALLBACK: ansible.posix.json
+        ANSIBLE_CALLBACKS_ENABLED: ansible.posix.json
+      register: fapolicyd_run
+      changed_when: false
+
+    - name: Verify the boot-time ownership reset leaves the fapolicyd rules unchanged
+      vars:
+        fapolicyd_run_tasks: "{{ (fapolicyd_run.stdout | from_json).plays | map(attribute='tasks') | flatten }}"
+        fapolicyd_deploys: >-
+          {{ fapolicyd_run_tasks | selectattr('task.name', 'search', 'RHEL-09-433016 \\| Deploy ')
+             | map(attribute='hosts') | map(attribute=inventory_hostname) | list }}
+      ansible.builtin.assert:
+        that:
+          - fapolicyd_deploys | length == 2
+          - fapolicyd_deploys | selectattr('changed') | list == []
+        fail_msg: "changed: {{ fapolicyd_deploys | map(attribute='changed') | list }}"
+
     - name: Remove one RKE2 data directory
       ansible.builtin.file:
         path: /var/lib/rancher/rke2/agent/etc

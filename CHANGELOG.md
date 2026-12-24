@@ -140,6 +140,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The stale boot-time `audit-rules.service` failure is cleared only after a load
   that succeeded; a load that stopped at a missing path, which the handler still
   tolerates, now prints a `WARNING:` instead.
+- The fapolicyd rule files the role writes had group `root`, for both install
+  methods (#98). The fapolicyd package's tmpfiles entry
+  (`Z /etc/fapolicyd - root fapolicyd -`) sets group `fapolicyd` on everything
+  under `/etc/fapolicyd` at each boot, so the first run after a reboot changed
+  `60-rke2.rules`, and `80-rke2.rules` with `tarball`, and reloaded fapolicyd.
+  The role now writes both as `root:fapolicyd`, like the package's own rules.
 - Running the role in check mode with the `audit` tag failed at the report of
   delegated audit rules (#98): the delegation command is skipped in check mode,
   so its output is empty. The report is now skipped with it.

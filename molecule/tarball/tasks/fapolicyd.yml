@@ -31,22 +31,27 @@
       - dir_rules_in_60 | length == 0
     fail_msg: "60-rke2.rules holds {{ dir_rules_in_60 }}"
 
-- name: RHEL-09-433016 | Stat the RKE2 directory rules file
+- name: RHEL-09-433016 | Stat the RKE2 fapolicyd rules files
   ansible.builtin.stat:
-    path: /etc/fapolicyd/rules.d/80-rke2.rules
-  register: fapolicyd_dir_rules_file
+    path: "/etc/fapolicyd/rules.d/{{ item }}"
+  loop:
+    - 60-rke2.rules
+    - 80-rke2.rules
+  register: fapolicyd_rke2_rules_files
 
-- name: RHEL-09-433016 | Verify the RKE2 directory rules file is root:root 0644
+- name: RHEL-09-433016 | Verify the RKE2 fapolicyd rules files are root:fapolicyd 0644
   ansible.builtin.assert:
     that:
-      - fapolicyd_dir_rules_file.stat.exists
-      - fapolicyd_dir_rules_file.stat.pw_name == 'root'
-      - fapolicyd_dir_rules_file.stat.gr_name == 'root'
-      - fapolicyd_dir_rules_file.stat.mode == '0644'
+      - item.stat.exists
+      - item.stat.pw_name == 'root'
+      - item.stat.gr_name == 'fapolicyd'
+      - item.stat.mode == '0644'
     fail_msg: >-
-      {{ fapolicyd_dir_rules_file.stat.pw_name | default('missing') }}:{{
-      fapolicyd_dir_rules_file.stat.gr_name | default('') }}
-      {{ fapolicyd_dir_rules_file.stat.mode | default('') }}
+      {{ item.item }}: {{ item.stat.pw_name | default('missing') }}:{{
+      item.stat.gr_name | default('') }} {{ item.stat.mode | default('') }}
+  loop: "{{ fapolicyd_rke2_rules_files.results }}"
+  loop_control:
+    label: "{{ item.item }}"
 
 - name: RHEL-09-433016 | Read the RKE2 directory rules file
   ansible.builtin.slurp:

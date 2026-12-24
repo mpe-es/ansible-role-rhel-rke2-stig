@@ -3,7 +3,7 @@
 # Filename: molecule/default/verify.yml
 # Role: ansible-role-rhel-rke2-stig
 # Summary: Verify STIG configurations were applied correctly
-# Last Updated: 23 Jan 2026
+# Last Updated: 25 Dec 2026
 # Classification: UNCLASSIFIED
 #
 # Note: These tests verify FILE DEPLOYMENT and CONTENT, not runtime state.
@@ -315,6 +315,17 @@
           - fapolicyd_rules_file.stat.size > 0
         fail_msg: "RKE2 fapolicyd rules file missing or empty"
         success_msg: "RKE2 fapolicyd rules file exists and has content"
+      when: fapolicyd_dir.stat.exists
+
+    - name: RHEL-09-433016 | Verify the RKE2 fapolicyd rules file is root:fapolicyd 0644
+      ansible.builtin.assert:
+        that:
+          - fapolicyd_rules_file.stat.pw_name == 'root'
+          - fapolicyd_rules_file.stat.gr_name == 'fapolicyd'
+          - fapolicyd_rules_file.stat.mode == '0644'
+        fail_msg: >-
+          {{ fapolicyd_rules_file.stat.pw_name }}:{{ fapolicyd_rules_file.stat.gr_name }}
+          {{ fapolicyd_rules_file.stat.mode }}
       when: fapolicyd_dir.stat.exists
 
     - name: RHEL-09-433016 | Verify fapolicyd rules contain Longhorn path
