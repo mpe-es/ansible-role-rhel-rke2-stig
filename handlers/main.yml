@@ -3,8 +3,42 @@
 # Filename: handlers/main.yml
 # Role: ansible-role-rhel-rke2-stig
 # Summary: Event handlers for RHEL RKE2 STIG compliance role
-# Last Updated: 23 Jan 2026
+# Last Updated: 25 Dec 2026
 # Classification: UNCLASSIFIED
+###############################################################################
+
+###############################################################################
+# fapolicyd Handlers - Application Whitelisting
+###############################################################################
+- name: Check if fapolicyd is running
+  ansible.builtin.command:
+    cmd: systemctl is-active fapolicyd
+  register: fapolicyd_active
+  changed_when: false
+  failed_when: false
+  listen: Reload fapolicyd rules
+
+- name: Load fapolicyd rules
+  ansible.builtin.command:
+    cmd: fagenrules --load
+  register: fagenrules_load
+  changed_when: true
+  failed_when: false
+  when: fapolicyd_active.rc == 0
+  listen: Reload fapolicyd rules
+
+- name: Print the fapolicyd rules load error
+  ansible.builtin.debug:
+    msg: >-
+      {{ ['`fagenrules --load` exited ' ~ fagenrules_load.rc ~ '; fapolicyd keeps its previous rules.']
+         + fagenrules_load.stdout_lines + fagenrules_load.stderr_lines }}
+  when:
+    - fapolicyd_active.rc == 0
+    - fagenrules_load.rc != 0
+  listen: Reload fapolicyd rules
+
+###############################################################################
+# auditd Handlers - Audit Rules
 ###############################################################################
 - name: Check if auditd is running
   ansible.builtin.command:
@@ -154,22 +188,16 @@
     - audit_immutable_post.stdout | default('') | trim != '2'
   listen: Reload auditd rules
 
-###############################################################################
-# fapolicyd Handlers - Application Whitelisting
-###############################################################################
-- name: Check if fapolicyd is running
-  ansible.builtin.command:
-    cmd: systemctl is-active fapolicyd
-  register: fapolicyd_active
-  changed_when: false
-  failed_when: false
-  listen: Reload fapolicyd rules
-
-- name: Update fapolicyd rules
-  ansible.builtin.command:
-    cmd: fapolicyd-cli --update
-  changed_when: true
-  when: fapolicyd_active.rc == 0
+# Handlers run in file order and the audit ones can fail the host, so the
+# fapolicyd load is defined before them and this check after them (#98).
+- name: Fail if the fapolicyd rules did not load
+  ansible.builtin.fail:
+    msg: >-
+      `fagenrules --load` exited {{ fagenrules_load.rc }}, so fapolicyd is still
+      running its previous rules. The error is printed by the handler above.
+  when:
+    - fapolicyd_active.rc == 0
+    - fagenrules_load.rc != 0
   listen: Reload fapolicyd rules
 
 ###############################################################################

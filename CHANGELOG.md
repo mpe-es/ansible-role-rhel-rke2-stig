@@ -112,6 +112,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   not exist until then, so `augenrules` dropped every later rule and `-e 2`.
   The role now creates `/var/lib/rancher/rke2` and those data directories when
   they are absent, and never changes one that exists.
+- A changed fapolicyd rule file never reached the running daemon, for both
+  install methods (#98). The handler ran `fapolicyd-cli --update`, which
+  refreshes only the trust database, so a changed `60-rke2.rules` took effect
+  only when fapolicyd restarted. The handler now runs `fagenrules --load`,
+  prints any error, and fails the play once the audit handlers have run. The
+  play now also fails on a host that has both `/etc/fapolicyd/fapolicyd.rules`
+  and rules in `rules.d`, which `fagenrules` refuses; the old handler hid that.
 
 ### Security
 
