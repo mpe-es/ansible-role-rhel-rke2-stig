@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `rhel_rke2_stig_rke2_install_method` (`rpm` or `tarball`) and
+  `rhel_rke2_stig_rke2_tar_prefix` (default `/usr/local`) support RKE2 installed
+  from the tarball (#98). With `tarball`, the RKE2 audit rules watch the
+  binaries, units and env files where the installer puts them for that prefix,
+  plus `/etc/systemd/system/rke2-*.service`. A new `rke2_binary` watch records
+  each open of the `rke2` binary for writing and each change to its attributes.
+  Any other method, or a prefix that is not a normalized absolute path, fails
+  before the role changes the host. With `rpm`, the default,
+  `10-rke2-server.rules` renders byte for byte as before. A `tarball` Molecule
+  scenario covers both prefixes and runs in CI. A `tarball` rule whose directory
+  does not exist yet, or is not a directory, is left out with a warning, so the
+  rest of the ruleset still loads. With `tarball` that includes the
+  `/usr/local/bin/kubectl` and `/usr/local/bin/helm` rules, since
+  `/usr/local/bin` is missing when `/usr/local` is a separate, empty mount. For
+  fapolicyd, `tarball` adds a path allow for each of the three RKE2 binaries to
+  `60-rke2.rules`, and the role writes `80-rke2.rules` with the installer's four
+  directory allows. The README documents the path allows as an RHEL-09-433016
+  (RHEL-10-200602) exception. With `rpm`, `60-rke2.rules` renders as before and
+  the role never writes `80-rke2.rules`.
+
 ### Changed
 
 - **BREAKING:** `rhel_rke2_stig_crypto_policy` now defaults to `FIPS` instead of
@@ -89,6 +111,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README and CONTRIBUTING install the toolchain from the hash-pinned lock
   (`--require-hashes`); the README's unpinned `pip install pre-commit` and
   `pip install molecule ... ansible-lint yamllint` instructions are replaced.
+
+### Fixed
+
+- The audit load stopped part way when the role ran before RKE2 first started,
+  for both install methods (#98). `10-rke2-server.rules` watches paths under
+  `/var/lib/rancher/rke2/server`, `agent/etc` and `agent/containerd`, which do
+  not exist until then, so `augenrules` dropped every later rule and `-e 2`.
+  The role now creates `/var/lib/rancher/rke2` and those data directories when
+  they are absent, and never changes one that exists. Creating one reloads the
+  audit rules, so a host whose rule files were already current gets a complete
+  load.
+- A changed fapolicyd rule file never reached the running daemon, for both
+  install methods (#98). The handler ran `fapolicyd-cli --update`, which
+  refreshes only the trust database, so a changed `60-rke2.rules` took effect
+  only when fapolicyd restarted. The handler now runs `fagenrules --load`,
+  prints any error, and fails the play after every other handler has run. The
+  play now also fails on a host that has both `/etc/fapolicyd/fapolicyd.rules`
+  and rules in `rules.d`, which `fagenrules` refuses; the old handler hid that.
+- A failed handler skipped every handler after it, for both install methods
+  (#98). On an immutable host, after a rejected audit rule, or when a service
+  failed to restart or reload, the later sysctl, sshd, NetworkManager, sssd,
+  pcscd and postfix handlers never ran. The next run does not notify the
+  sysctl, sshd, NetworkManager or sssd handlers again, so those settings stayed
+  unapplied; the pcscd and postfix tasks notify on every run where their command
+  succeeds. The audit and fapolicyd checks and the sshd, NetworkManager, sssd,
+  pcscd and postfix handlers now print their errors and continue, and one
+  handler at the end of the file fails the play, naming each one that failed.
+  The stale boot-time `audit-rules.service` failure is cleared only after a load
+  that succeeded; a load that stopped at a missing path, which the handler still
+  tolerates, now prints a `WARNING:` instead.
+- The fapolicyd rule files the role writes had group `root`, for both install
+  methods (#98). The fapolicyd package's tmpfiles entry
+  (`Z /etc/fapolicyd - root fapolicyd -`) sets group `fapolicyd` on everything
+  under `/etc/fapolicyd` at each boot, so the first run after a reboot changed
+  `60-rke2.rules`, and `80-rke2.rules` with `tarball`, and reloaded fapolicyd.
+  The role now writes both as `root:fapolicyd`, like the package's own rules.
+- A fapolicyd rules load that killed the daemon was reported as a success, for
+  both install methods (#98). On RHEL 9, `fagenrules` from fapolicyd 1.4.5 does
+  not check the rules: with an invalid rule in `rules.d`, `fagenrules --load`
+  exits 0 and fapolicyd crashes shortly after it reloads. After a load that
+  exits 0, a handler now waits five seconds and, unless
+  `systemctl is-active fapolicyd` reports `active`, prints the error and has the
+  last handler fail the play.
+- Running the role in check mode with the `audit` tag failed at the report of
+  delegated audit rules (#98): the delegation command is skipped in check mode,
+  so its output is empty. The report is now skipped with it.
 
 ### Security
 

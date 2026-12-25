@@ -1,0 +1,119 @@
+---
+###############################################################################
+# Filename: molecule/tarball/expected.yml
+# Role: ansible-role-rhel-rke2-stig
+# Summary: Expected tarball install layout, audit rules and fapolicyd rules
+#   per test host
+# Last Updated: 25 Dec 2026
+# Classification: UNCLASSIFIED
+###############################################################################
+rhel_rke2_stig_expected:
+  tarball-usr-local:
+    env_dir: /usr/local/lib/systemd/system
+    install_dirs:
+      - /usr/local/lib/systemd/system
+    stand_in_files: []
+    missing_dirs_before_install:
+      - /usr/local/lib/systemd/system
+    omitted_before_install:
+      - /usr/local/lib/systemd/system/rke2-server.service
+      - /usr/local/lib/systemd/system/rke2-agent.service
+      - /usr/local/lib/systemd/system/rke2-server.env
+      - /usr/local/lib/systemd/system/rke2-agent.env
+    missing_dirs_after_install: []
+    omitted_after_install: []
+    local_tool_rules:
+      - "-a always,exit -F path=/usr/local/bin/kubectl -F perm=x -F auid>=1000 -F auid!=unset -k kubectl_exec"
+      - "-a always,exit -F path=/usr/local/bin/helm -F perm=x -F auid>=1000 -F auid!=unset -k helm_exec"
+    rke2_rules_before_install:
+      - "-a always,exit -F path=/usr/local/bin/rke2 -F perm=x -F auid>=1000 -F auid!=unset -k rke2_exec"
+      - "-a always,exit -F path=/usr/local/bin/rke2-killall.sh -F perm=x -F auid>=1000 -F auid!=unset -k rke2_exec"
+      - "-a always,exit -F path=/usr/local/bin/rke2-uninstall.sh -F perm=x -F auid>=1000 -F auid!=unset -k rke2_exec"
+      - "-w /usr/local/bin/rke2 -p wa -k rke2_binary"
+      - "-w /etc/systemd/system/rke2-server.service -p wa -k rke2_service"
+      - "-w /etc/systemd/system/rke2-agent.service -p wa -k rke2_service"
+    rke2_rules:
+      - "-a always,exit -F path=/usr/local/bin/rke2 -F perm=x -F auid>=1000 -F auid!=unset -k rke2_exec"
+      - "-a always,exit -F path=/usr/local/bin/rke2-killall.sh -F perm=x -F auid>=1000 -F auid!=unset -k rke2_exec"
+      - "-a always,exit -F path=/usr/local/bin/rke2-uninstall.sh -F perm=x -F auid>=1000 -F auid!=unset -k rke2_exec"
+      - "-w /usr/local/bin/rke2 -p wa -k rke2_binary"
+      - "-w /usr/local/lib/systemd/system/rke2-server.service -p wa -k rke2_service"
+      - "-w /usr/local/lib/systemd/system/rke2-agent.service -p wa -k rke2_service"
+      - "-w /etc/systemd/system/rke2-server.service -p wa -k rke2_service"
+      - "-w /etc/systemd/system/rke2-agent.service -p wa -k rke2_service"
+      - "-w /usr/local/lib/systemd/system/rke2-server.env -p wa -k rke2_service"
+      - "-w /usr/local/lib/systemd/system/rke2-agent.env -p wa -k rke2_service"
+    forbidden:
+      - /usr/bin/rke2
+      - /usr/lib/systemd/system/rke2-
+      - .service.env
+    fapolicyd_path_rules:
+      - "allow perm=execute all : path=/usr/local/bin/helm"
+      - "allow perm=execute all : path=/usr/local/bin/rke2"
+      - "allow perm=execute all : path=/usr/local/bin/rke2-killall.sh"
+      - "allow perm=execute all : path=/usr/local/bin/rke2-uninstall.sh"
+    data_dirs:
+      - {path: /var/lib/rancher/rke2, mode: '0755'}
+      - {path: /var/lib/rancher/rke2/server, mode: '0700'}
+      - {path: /var/lib/rancher/rke2/agent, mode: '0700'}
+      - {path: /var/lib/rancher/rke2/agent/etc, mode: '0700'}
+      - {path: /var/lib/rancher/rke2/agent/containerd, mode: '0700'}
+  tarball-opt-rke2:
+    env_dir: /opt/rke2/lib/systemd/system
+    install_dirs:
+      - /opt/rke2/bin
+      - /opt/rke2/lib/systemd/system
+    stand_in_files:
+      - /opt/rke2/bin
+    missing_dirs_before_install:
+      - /opt/rke2/bin
+      - /opt/rke2/lib/systemd/system
+      - /usr/local/bin
+    omitted_before_install:
+      - /opt/rke2/bin/rke2
+      - /opt/rke2/bin/rke2-killall.sh
+      - /opt/rke2/bin/rke2-uninstall.sh
+      - /opt/rke2/lib/systemd/system/rke2-server.env
+      - /opt/rke2/lib/systemd/system/rke2-agent.env
+      - /usr/local/bin/kubectl
+      - /usr/local/bin/helm
+    missing_dirs_after_install:
+      - /usr/local/bin
+    omitted_after_install:
+      - /usr/local/bin/kubectl
+      - /usr/local/bin/helm
+    local_tool_rules: []
+    rke2_rules_before_install:
+      - "-w /etc/systemd/system/rke2-server.service -p wa -k rke2_service"
+      - "-w /etc/systemd/system/rke2-agent.service -p wa -k rke2_service"
+    rke2_rules:
+      - "-a always,exit -F path=/opt/rke2/bin/rke2 -F perm=x -F auid>=1000 -F auid!=unset -k rke2_exec"
+      - "-a always,exit -F path=/opt/rke2/bin/rke2-killall.sh -F perm=x -F auid>=1000 -F auid!=unset -k rke2_exec"
+      - "-a always,exit -F path=/opt/rke2/bin/rke2-uninstall.sh -F perm=x -F auid>=1000 -F auid!=unset -k rke2_exec"
+      - "-w /opt/rke2/bin/rke2 -p wa -k rke2_binary"
+      - "-w /etc/systemd/system/rke2-server.service -p wa -k rke2_service"
+      - "-w /etc/systemd/system/rke2-agent.service -p wa -k rke2_service"
+      - "-w /opt/rke2/lib/systemd/system/rke2-server.env -p wa -k rke2_service"
+      - "-w /opt/rke2/lib/systemd/system/rke2-agent.env -p wa -k rke2_service"
+    forbidden:
+      - /usr/bin/rke2
+      - /usr/local/bin/
+      - /usr/local/lib/systemd
+      - /usr/lib/systemd/system/rke2-
+      - .service.env
+    fapolicyd_path_rules:
+      - "allow perm=execute all : path=/usr/local/bin/helm"
+      - "allow perm=execute all : path=/opt/rke2/bin/rke2"
+      - "allow perm=execute all : path=/opt/rke2/bin/rke2-killall.sh"
+      - "allow perm=execute all : path=/opt/rke2/bin/rke2-uninstall.sh"
+    data_dirs:
+      - {path: /var/lib/rancher/rke2, mode: '0755'}
+      - {path: /var/lib/rancher/rke2/server, mode: '0700'}
+      - {path: /var/lib/rancher/rke2/agent, mode: '0755'}
+      - {path: /var/lib/rancher/rke2/agent/etc, mode: '0700'}
+      - {path: /var/lib/rancher/rke2/agent/containerd, mode: '0700'}
+rhel_rke2_stig_expected_fapolicyd_dir_rules: |
+  allow perm=any all : dir=/var/lib/rancher/
+  allow perm=any all : dir=/opt/cni/
+  allow perm=any all : dir=/run/k3s/
+  allow perm=any all : dir=/var/lib/kubelet/

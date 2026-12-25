@@ -1,0 +1,31 @@
+---
+###############################################################################
+# Filename: molecule/tarball/tasks/reject.yml
+# Role: ansible-role-rhel-rke2-stig
+# Summary: Apply the role with one invalid setting and assert it is refused
+# Last Updated: 24 Dec 2026
+# Classification: UNCLASSIFIED
+###############################################################################
+- name: Reject {{ rhel_rke2_stig_reject_case.name }}
+  block:
+    - name: Apply the role with {{ rhel_rke2_stig_reject_case.name }}
+      ansible.builtin.include_role:
+        name: ansible-role-rhel-rke2-stig
+      vars:
+        rhel_rke2_stig_rke2_install_method: "{{ rhel_rke2_stig_reject_case.method }}"
+        rhel_rke2_stig_rke2_tar_prefix: "{{ rhel_rke2_stig_reject_case.prefix }}"
+
+    - name: Fail because the role accepted {{ rhel_rke2_stig_reject_case.name }}
+      ansible.builtin.fail:
+        msg: "The role ran to completion with {{ rhel_rke2_stig_reject_case.name }}"
+  rescue:
+    - name: Assert the validation task refused {{ rhel_rke2_stig_reject_case.name }}
+      ansible.builtin.assert:
+        that:
+          - ansible_failed_task.name == 'Validate RKE2 install method and tarball prefix'
+          - rhel_rke2_stig_reject_case.variable in ansible_failed_result.msg
+          - rhel_rke2_stig_audit_rules is undefined
+        fail_msg: >-
+          {{ rhel_rke2_stig_reject_case.name }}: failed at
+          '{{ ansible_failed_task.name }}' with '{{ ansible_failed_result.msg | default('') }}',
+          audit dataset loaded: {{ rhel_rke2_stig_audit_rules is defined }}

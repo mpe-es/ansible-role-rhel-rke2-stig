@@ -1,0 +1,78 @@
+---
+###############################################################################
+# Filename: molecule/tarball/tasks/fapolicyd.yml
+# Role: ansible-role-rhel-rke2-stig
+# Summary: Verify the fapolicyd rules for a tarball install
+# Last Updated: 25 Dec 2026
+# Classification: UNCLASSIFIED
+###############################################################################
+- name: RHEL-09-433016 | Read the supplemental fapolicyd rules file
+  ansible.builtin.slurp:
+    src: /etc/fapolicyd/rules.d/60-rke2.rules
+  register: fapolicyd_rules_content
+
+- name: RHEL-09-433016 | Verify the path rules allow only this host's RKE2 binaries
+  vars:
+    path_rules: >-
+      {{ (fapolicyd_rules_content.content | b64decode).splitlines()
+         | select('search', 'path=') | list }}
+  ansible.builtin.assert:
+    that:
+      - path_rules == expected.fapolicyd_path_rules
+    fail_msg: "60-rke2.rules path rules: {{ path_rules }}"
+
+- name: RHEL-09-433016 | Verify 60-rke2.rules holds none of the RKE2 directory rules
+  vars:
+    dir_rules_in_60: >-
+      {{ (fapolicyd_rules_content.content | b64decode).splitlines()
+         | intersect(rhel_rke2_stig_expected_fapolicyd_dir_rules.splitlines()) }}
+  ansible.builtin.assert:
+    that:
+      - dir_rules_in_60 | length == 0
+    fail_msg: "60-rke2.rules holds {{ dir_rules_in_60 }}"
+
+- name: RHEL-09-433016 | Stat the RKE2 fapolicyd rules files
+  ansible.builtin.stat:
+    path: "/etc/fapolicyd/rules.d/{{ item }}"
+  loop:
+    - 60-rke2.rules
+    - 80-rke2.rules
+  register: fapolicyd_rke2_rules_files
+
+- name: RHEL-09-433016 | Verify the RKE2 fapolicyd rules files are root:fapolicyd 0644
+  ansible.builtin.assert:
+    that:
+      - item.stat.exists
+      - item.stat.pw_name == 'root'
+      - item.stat.gr_name == 'fapolicyd'
+      - item.stat.mode == '0644'
+    fail_msg: >-
+      {{ item.item }}: {{ item.stat.pw_name | default('missing') }}:{{
+      item.stat.gr_name | default('') }} {{ item.stat.mode | default('') }}
+  loop: "{{ fapolicyd_rke2_rules_files.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: RHEL-09-433016 | Read the RKE2 directory rules file
+  ansible.builtin.slurp:
+    src: /etc/fapolicyd/rules.d/80-rke2.rules
+  register: fapolicyd_dir_rules_content
+
+- name: RHEL-09-433016 | Verify the directory rules match the RKE2 installer
+  vars:
+    dir_rules: "{{ fapolicyd_dir_rules_content.content | b64decode }}"
+  ansible.builtin.assert:
+    that:
+      - dir_rules == rhel_rke2_stig_expected_fapolicyd_dir_rules
+    fail_msg: "80-rke2.rules: {{ dir_rules }}"
+
+- name: RHEL-09-433016 | Check each RKE2 fapolicyd rules file parses
+  ansible.builtin.command:
+    argv:
+      - fapolicyd-cli
+      - --check-rules
+      - "/etc/fapolicyd/rules.d/{{ item }}"
+  changed_when: false
+  loop:
+    - 60-rke2.rules
+    - 80-rke2.rules

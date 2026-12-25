@@ -46,7 +46,7 @@
       description: "Rocky Linux base-image digest pins (ci.yml + molecule.yml)",
       managerFilePatterns: [
         "/^\\.github/workflows/ci\\.yml$/",
-        "/^molecule/default/molecule\\.yml$/",
+        "/^molecule/[^/]+/molecule\\.yml$/",
       ],
       // Matches: quay.io/rockylinux/rockylinux:<tag>@sha256:<digest>
       // Named groups feed Renovate's docker datasource directly.

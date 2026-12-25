@@ -3,7 +3,7 @@
 # Filename: molecule/default/verify.yml
 # Role: ansible-role-rhel-rke2-stig
 # Summary: Verify STIG configurations were applied correctly
-# Last Updated: 23 Jan 2026
+# Last Updated: 25 Dec 2026
 # Classification: UNCLASSIFIED
 #
 # Note: These tests verify FILE DEPLOYMENT and CONTENT, not runtime state.
@@ -317,6 +317,17 @@
         success_msg: "RKE2 fapolicyd rules file exists and has content"
       when: fapolicyd_dir.stat.exists
 
+    - name: RHEL-09-433016 | Verify the RKE2 fapolicyd rules file is root:fapolicyd 0644
+      ansible.builtin.assert:
+        that:
+          - fapolicyd_rules_file.stat.pw_name == 'root'
+          - fapolicyd_rules_file.stat.gr_name == 'fapolicyd'
+          - fapolicyd_rules_file.stat.mode == '0644'
+        fail_msg: >-
+          {{ fapolicyd_rules_file.stat.pw_name }}:{{ fapolicyd_rules_file.stat.gr_name }}
+          {{ fapolicyd_rules_file.stat.mode }}
+      when: fapolicyd_dir.stat.exists
+
     - name: RHEL-09-433016 | Verify fapolicyd rules contain Longhorn path
       ansible.builtin.command:
         cmd: grep -E "longhorn|rancher" /etc/fapolicyd/rules.d/60-rke2.rules
@@ -324,6 +335,29 @@
       changed_when: false
       failed_when: fapolicyd_content.rc != 0
       when: fapolicyd_dir.stat.exists and fapolicyd_rules_file.stat.exists
+
+    - name: RHEL-09-433016 | Checksum the RKE2 fapolicyd rules file
+      ansible.builtin.stat:
+        path: /etc/fapolicyd/rules.d/60-rke2.rules
+        checksum_algorithm: sha256
+      register: fapolicyd_rules_checksum
+
+    - name: RHEL-09-433016 | rpm render matches the pre-#98 template
+      ansible.builtin.assert:
+        that:
+          - fapolicyd_rules_checksum.stat.checksum == 'b6dec5133a0e38770748a868c1a1d73fd59faf23a4cf4d410c5abffb7eeeab04'
+        fail_msg: "60-rke2.rules differs from the rpm render (sha256 {{ fapolicyd_rules_checksum.stat.checksum | default('missing') }})"
+
+    - name: RHEL-09-433016 | Stat the RKE2 RPM fapolicyd rules path
+      ansible.builtin.stat:
+        path: /etc/fapolicyd/rules.d/80-rke2.rules
+      register: fapolicyd_rpm_rules_file
+
+    - name: RHEL-09-433016 | Verify the role left 80-rke2.rules to the RKE2 RPM
+      ansible.builtin.assert:
+        that:
+          - not fapolicyd_rpm_rules_file.stat.exists
+        fail_msg: "/etc/fapolicyd/rules.d/80-rke2.rules exists on an rpm host without the RKE2 RPM"
 
     - name: RHEL-09-433016 | Skip fapolicyd test (not installed)
       ansible.builtin.debug:
@@ -522,6 +556,28 @@
           - rke2_audit_file.stat.mode == '0640'
         fail_msg: "RKE2 audit rules file has incorrect permissions"
         success_msg: "RKE2 audit rules file permissions are correct (0640)"
+
+    - name: RKE2-AUDIT | Checksum the RKE2 audit rules file
+      ansible.builtin.stat:
+        path: /etc/audit/rules.d/10-rke2-server.rules
+        checksum_algorithm: sha256
+      register: rke2_audit_checksum
+
+    - name: RKE2-AUDIT | rpm render matches the pre-#98 file
+      ansible.builtin.assert:
+        that:
+          - rke2_audit_checksum.stat.checksum == 'b5b5ae2438e1f0e98a978c3fe90ab6158054bcf7198387aa83fa35b0d1fe2150'
+        fail_msg: "10-rke2-server.rules differs from the rpm file (sha256 {{ rke2_audit_checksum.stat.checksum }})"
+
+    - name: RKE2-AUDIT | Verify the RKE2 data directories and watched parents
+      ansible.builtin.include_tasks: tasks/rke2-audit-dirs.yml
+      vars:
+        rke2_expected_data_dirs:
+          - {path: /var/lib/rancher/rke2, mode: '0755'}
+          - {path: /var/lib/rancher/rke2/server, mode: '0700'}
+          - {path: /var/lib/rancher/rke2/agent, mode: '0700'}
+          - {path: /var/lib/rancher/rke2/agent/etc, mode: '0700'}
+          - {path: /var/lib/rancher/rke2/agent/containerd, mode: '0700'}
 
     ###########################################################
     # RHEL-09-251015: Verify firewalld is disabled

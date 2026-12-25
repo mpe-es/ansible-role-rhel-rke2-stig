@@ -1,0 +1,185 @@
+---
+###############################################################################
+# Filename: molecule/tarball/verify.yml
+# Role: ansible-role-rhel-rke2-stig
+# Summary: Verify the audit rules, data directories and fapolicyd rules for a
+#   tarball install
+# Last Updated: 25 Dec 2026
+# Classification: UNCLASSIFIED
+###############################################################################
+- name: Verify tag-selected runs of the role
+  hosts: tarball-usr-local
+  gather_facts: false
+  tasks:
+    - name: Run the role with an invalid method and --tags audit
+      ansible.builtin.command:
+        argv:
+          - ansible-playbook
+          - --inventory
+          - "{{ inventory_dir }}"
+          - --limit
+          - "{{ inventory_hostname }}"
+          - --check
+          - --tags
+          - audit
+          - --extra-vars
+          - rhel_rke2_stig_rke2_install_method=zip
+          - "{{ playbook_dir }}/tags.yml"
+      delegate_to: localhost
+      register: tagged_run
+      changed_when: false
+      failed_when: >-
+        tagged_run.rc == 0
+        or 'Validate RKE2 install method and tarball prefix' not in tagged_run.stdout
+        or 'rhel_rke2_stig_rke2_install_method must be' not in (tagged_run.stdout ~ tagged_run.stderr)
+
+    - name: Run the role in check mode with --tags audit
+      ansible.builtin.command:
+        argv:
+          - ansible-playbook
+          - --inventory
+          - "{{ inventory_dir }}"
+          - --limit
+          - "{{ inventory_hostname }}"
+          - --check
+          - --tags
+          - audit
+          - "{{ playbook_dir }}/tags.yml"
+      delegate_to: localhost
+      register: check_run
+      changed_when: false
+      failed_when: check_run.rc != 0
+
+    - name: Reset /etc/fapolicyd ownership as the fapolicyd tmpfiles entry does at boot
+      ansible.builtin.command:
+        argv:
+          - systemd-tmpfiles
+          - --create
+          - /usr/lib/tmpfiles.d/fapolicyd.conf
+      changed_when: true
+
+    - name: Run the role in check mode with --tags fapolicyd
+      ansible.builtin.command:
+        argv:
+          - ansible-playbook
+          - --inventory
+          - "{{ inventory_dir }}"
+          - --limit
+          - "{{ inventory_hostname }}"
+          - --check
+          - --tags
+          - fapolicyd
+          - "{{ playbook_dir }}/tags.yml"
+      delegate_to: localhost
+      environment:
+        ANSIBLE_STDOUT_CALLBACK: ansible.posix.json
+        ANSIBLE_CALLBACKS_ENABLED: ansible.posix.json
+      register: fapolicyd_run
+      changed_when: false
+
+    - name: Verify the boot-time ownership reset leaves the fapolicyd rules unchanged
+      vars:
+        fapolicyd_run_tasks: "{{ (fapolicyd_run.stdout | from_json).plays | map(attribute='tasks') | flatten }}"
+        fapolicyd_deploys: >-
+          {{ fapolicyd_run_tasks | selectattr('task.name', 'search', 'RHEL-09-433016 \\| Deploy ')
+             | map(attribute='hosts') | map(attribute=inventory_hostname) | list }}
+      ansible.builtin.assert:
+        that:
+          - fapolicyd_deploys | length == 2
+          - fapolicyd_deploys | selectattr('changed') | list == []
+        fail_msg: "changed: {{ fapolicyd_deploys | map(attribute='changed') | list }}"
+
+    - name: Remove one RKE2 data directory
+      ansible.builtin.file:
+        path: /var/lib/rancher/rke2/agent/etc
+        state: absent
+
+    - name: Run the role with --tags audit
+      ansible.builtin.command:
+        argv:
+          - ansible-playbook
+          - --inventory
+          - "{{ inventory_dir }}"
+          - --limit
+          - "{{ inventory_hostname }}"
+          - --tags
+          - audit
+          - "{{ playbook_dir }}/tags.yml"
+      delegate_to: localhost
+      environment:
+        ANSIBLE_STDOUT_CALLBACK: ansible.posix.json
+        ANSIBLE_CALLBACKS_ENABLED: ansible.posix.json
+      register: dir_run
+      changed_when: false
+
+    - name: Verify recreating the directory alone reloads the audit rules
+      vars:
+        dir_run_tasks: "{{ (dir_run.stdout | from_json).plays | map(attribute='tasks') | flatten }}"
+        dir_run_results: >-
+          {{ dir_run_tasks | map(attribute='task.name')
+             | zip(dir_run_tasks | map(attribute='hosts')
+                   | map(attribute=inventory_hostname, default={})) | list }}
+        created: >-
+          {{ dir_run_results | selectattr('0', 'search', 'Create the missing RKE2 data directories$')
+             | map(attribute='1.changed') | list }}
+        rendered: >-
+          {{ dir_run_results | selectattr('0', 'search', 'Deploy RKE2-specific audit rules$')
+             | map(attribute='1.changed') | list }}
+        audit_handler: >-
+          {{ dir_run_results | selectattr('0', 'search', 'Check if auditd is running$') | list }}
+      ansible.builtin.assert:
+        that:
+          - created == [true]
+          - rendered == [false]
+          - audit_handler | length == 1
+        fail_msg: "{{ dir_run_results | map('first') | list }}"
+
+- name: Verify
+  hosts: all
+  gather_facts: false
+  vars_files:
+    - expected.yml
+  vars:
+    expected: "{{ rhel_rke2_stig_expected[inventory_hostname] }}"
+  tasks:
+    - name: RKE2-AUDIT | Read the RKE2 audit rules file
+      ansible.builtin.slurp:
+        src: /etc/audit/rules.d/10-rke2-server.rules
+      register: rke2_audit_content
+
+    - name: RKE2-AUDIT | Stat the RKE2 audit rules file
+      ansible.builtin.stat:
+        path: /etc/audit/rules.d/10-rke2-server.rules
+      register: rke2_audit_file
+
+    - name: RKE2-AUDIT | Collect the rule lines
+      ansible.builtin.set_fact:
+        rke2_rule_lines: >-
+          {{ (rke2_audit_content.content | b64decode).splitlines()
+             | reject('match', '#') | reject('equalto', '') | list }}
+
+    - name: RKE2-AUDIT | Verify the tarball audit rules for this host
+      ansible.builtin.assert:
+        that:
+          - rke2_rule_lines | select('search', '-k rke2_(exec|binary|service)$') | list == expected.rke2_rules
+          - "'-w /etc/rancher/ -p wa -k k8s_config' in rke2_rule_lines"
+          - rke2_rule_lines | select('search', 'path=/usr/local/bin/(kubectl|helm) ') | list == expected.local_tool_rules
+          - rke2_audit_file.stat.mode == '0640'
+        fail_msg: >-
+          mode {{ rke2_audit_file.stat.mode }}; RKE2 rules
+          {{ rke2_rule_lines | select('search', '-k rke2_(exec|binary|service)$') | list }}
+
+    - name: RKE2-AUDIT | Verify no rule names an rpm or other-prefix path
+      ansible.builtin.assert:
+        that:
+          - rke2_rule_lines | select('search', item | regex_escape) | list | length == 0
+        fail_msg: "A rule line contains {{ item }}"
+      loop: "{{ expected.forbidden }}"
+
+    - name: RKE2-AUDIT | Verify the RKE2 data directories and watched parents
+      ansible.builtin.include_tasks: ../default/tasks/rke2-audit-dirs.yml
+      vars:
+        rke2_expected_data_dirs: "{{ expected.data_dirs }}"
+
+    - name: RHEL-09-433016 | Verify the tarball fapolicyd rules
+      ansible.builtin.include_tasks: tasks/fapolicyd.yml

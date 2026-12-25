@@ -1,0 +1,80 @@
+---
+###############################################################################
+# Filename: molecule/tarball/converge.yml
+# Role: ansible-role-rhel-rke2-stig
+# Summary: Reject invalid install settings, then apply the role for a tarball
+#   install
+# Last Updated: 25 Dec 2026
+# Classification: UNCLASSIFIED
+###############################################################################
+- name: Reject invalid install settings
+  hosts: tarball-usr-local
+  gather_facts: true
+  tasks:
+    - name: Reject each invalid setting
+      ansible.builtin.include_tasks: tasks/reject.yml
+      loop:
+        - {name: method zip, variable: rhel_rke2_stig_rke2_install_method, method: zip, prefix: /usr/local}
+        - {name: relative prefix, variable: rhel_rke2_stig_rke2_tar_prefix, method: tarball, prefix: usr/local}
+        - {name: trailing slash, variable: rhel_rke2_stig_rke2_tar_prefix, method: tarball, prefix: /usr/local/}
+        - {name: space in prefix, variable: rhel_rke2_stig_rke2_tar_prefix, method: tarball, prefix: /opt/rke2 x}
+        - {name: dot-dot in prefix, variable: rhel_rke2_stig_rke2_tar_prefix, method: tarball, prefix: /opt/../usr}
+        - {name: trailing newline, variable: rhel_rke2_stig_rke2_tar_prefix, method: tarball, prefix: "/opt/rke2\n"}
+      loop_control:
+        loop_var: rhel_rke2_stig_reject_case
+        label: "{{ rhel_rke2_stig_reject_case.name }}"
+
+- name: Converge
+  hosts: all
+  gather_facts: true
+  vars_files:
+    - expected.yml
+  roles:
+    - ansible-role-rhel-rke2-stig
+  post_tasks:
+    - name: Verify the warning matches the host state
+      vars:
+        expected: "{{ rhel_rke2_stig_expected[inventory_hostname] }}"
+      block:
+        - name: Stat the env directory
+          ansible.builtin.stat:
+            path: "{{ expected.env_dir }}"
+            get_checksum: false
+            get_attributes: false
+            get_mime: false
+          register: env_dir
+
+        - name: Verify the warning names what was left out
+          vars:
+            omitted: >-
+              {{ expected.omitted_after_install if env_dir.stat.exists
+                 else expected.omitted_before_install }}
+            missing: >-
+              {{ expected.missing_dirs_after_install if env_dir.stat.exists
+                 else expected.missing_dirs_before_install }}
+          ansible.builtin.assert:
+            that:
+              - rhel_rke2_stig_rke2_omitted_warning is not skipped
+              - rhel_rke2_stig_rke2_omitted_warning.msg is match('WARNING:')
+              - "'were not written' in rhel_rke2_stig_rke2_omitted_warning.msg"
+              - "'reboot loads the rules' in rhel_rke2_stig_rke2_omitted_warning.msg"
+              - >-
+                'for ' ~ omitted | join(', ') ~ ' because'
+                in rhel_rke2_stig_rke2_omitted_warning.msg
+              - >-
+                'are not directories: ' ~ missing | join(', ') ~ '. '
+                in rhel_rke2_stig_rke2_omitted_warning.msg
+              - "'run this role again' in rhel_rke2_stig_rke2_omitted_warning.msg"
+            fail_msg: "{{ rhel_rke2_stig_rke2_omitted_warning.msg | default('no warning') }}"
+          when: >-
+            (expected.omitted_after_install if env_dir.stat.exists
+             else expected.omitted_before_install) | length > 0
+
+        - name: Verify there is no warning when nothing was left out
+          ansible.builtin.assert:
+            that:
+              - rhel_rke2_stig_rke2_omitted_warning is skipped
+            fail_msg: "{{ rhel_rke2_stig_rke2_omitted_warning.msg | default('') }}"
+          when: >-
+            (expected.omitted_after_install if env_dir.stat.exists
+             else expected.omitted_before_install) | length == 0

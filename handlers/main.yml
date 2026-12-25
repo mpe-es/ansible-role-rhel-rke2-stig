@@ -3,8 +3,72 @@
 # Filename: handlers/main.yml
 # Role: ansible-role-rhel-rke2-stig
 # Summary: Event handlers for RHEL RKE2 STIG compliance role
-# Last Updated: 23 Jan 2026
+# Last Updated: 25 Dec 2026
 # Classification: UNCLASSIFIED
+###############################################################################
+
+###############################################################################
+# fapolicyd Handlers - Application Whitelisting
+###############################################################################
+- name: Check if fapolicyd is running
+  ansible.builtin.command:
+    cmd: systemctl is-active fapolicyd
+  register: fapolicyd_active
+  changed_when: false
+  failed_when: false
+  listen: Reload fapolicyd rules
+
+- name: Load fapolicyd rules
+  ansible.builtin.command:
+    cmd: fagenrules --load
+  register: fagenrules_load
+  changed_when: true
+  failed_when: false
+  when: fapolicyd_active.rc == 0
+  listen: Reload fapolicyd rules
+
+- name: Fail if the fapolicyd rules did not load
+  ansible.builtin.fail:
+    msg: >-
+      `fagenrules --load` exited {{ fagenrules_load.rc }}, so fapolicyd may still
+      be running its previous rules. Running the role again does not retry the
+      load: fix the cause, then run `fagenrules --load`. Output:
+      {{ (fagenrules_load.stdout_lines + fagenrules_load.stderr_lines) | join(' | ') }}
+  register: fagenrules_load_failure
+  ignore_errors: true
+  when:
+    - fapolicyd_active.rc == 0
+    - fagenrules_load.rc != 0
+  listen: Reload fapolicyd rules
+
+# fagenrules from fapolicyd 1.4.5 does not check the rules, and the daemon
+# crashes on an invalid rule shortly after the reload signal.
+- name: Check that fapolicyd is still running after the rules load
+  ansible.builtin.shell:
+    cmd: sleep 5 && systemctl is-active fapolicyd
+  register: fapolicyd_after_load
+  changed_when: false
+  failed_when: false
+  when:
+    - fapolicyd_active.rc == 0
+    - fagenrules_load.rc == 0
+  listen: Reload fapolicyd rules
+
+- name: Fail if fapolicyd stopped after the rules load
+  ansible.builtin.fail:
+    msg: >-
+      fapolicyd is not running ({{ fapolicyd_after_load.stdout }}) after
+      `fagenrules --load` exited 0: a rule in /etc/fapolicyd/rules.d is probably
+      invalid. See `journalctl -u fapolicyd`.
+  register: fapolicyd_after_load_failure
+  ignore_errors: true
+  when:
+    - fapolicyd_after_load is not skipped
+    - fapolicyd_after_load.stdout != 'active'
+  listen: Reload fapolicyd rules
+
+###############################################################################
+# auditd Handlers - Audit Rules
 ###############################################################################
 - name: Check if auditd is running
   ansible.builtin.command:
@@ -37,14 +101,27 @@
   # The RKE2 audit rules watch runtime paths (/etc/rancher, /var/lib/rancher/...,
   # /run/k3s/..., rke2 unit files) that do not exist until RKE2 is installed. When
   # this role runs as a build-time pre-stage (golden image) rather than runtime
-  # enforcement on a live node, augenrules loads every other rule but returns rc=1
-  # for those missing-path watches; they activate once their paths exist. Tolerate
-  # ONLY that missing-path case - any other augenrules error (e.g. a malformed
-  # rule) still fails. Mirrors the build/container tolerance on "Reload sysctl".
+  # enforcement on a live node, augenrules stops at the first missing-path watch
+  # and returns rc=1. Tolerate ONLY that missing-path case - any other augenrules
+  # error (e.g. a malformed rule) still fails. Mirrors the build/container
+  # tolerance on "Reload sysctl".
   failed_when:
     - augenrules_load.rc != 0
     - "'No such file or directory' not in augenrules_load.stderr"
+  ignore_errors: true
   when: auditd_active.rc == 0
+  listen: Reload auditd rules
+
+- name: Warn that the audit load stopped at a missing path
+  ansible.builtin.debug:
+    msg: >-
+      WARNING: augenrules --load stopped at a rule whose path is missing
+      ({{ augenrules_load.stderr | trim }}), so the audit rules after it are not
+      loaded until a later load gets past it.
+  when:
+    - auditd_active.rc == 0
+    - augenrules_load.rc != 0
+    - not augenrules_load.failed
   listen: Reload auditd rules
 
 # audit-rules.service loads /etc/audit/rules.d at BOOT. On a node whose baked ruleset was
@@ -60,8 +137,7 @@
   failed_when: false
   when:
     - auditd_active.rc == 0
-    - augenrules_load is defined
-    - not (augenrules_load.failed | default(false))
+    - augenrules_load.rc == 0
   listen: Reload auditd rules
 
 # This handler only runs when something notified it, i.e. a rules file CHANGED this
@@ -78,6 +154,8 @@
       rules, then re-run to verify. Set
       rhel_rke2_stig_audit_immutable_pending_is_fatal=false to downgrade this to a
       warning if you are staging changes for a later maintenance reboot.
+  register: audit_immutable_pending
+  ignore_errors: true
   when:
     - auditd_active.rc == 0
     - audit_immutable_pre.stdout | default('') | trim == '2'
@@ -147,30 +225,14 @@
       and the audit configuration is still mutable. Compare `auditctl -l` against
       /etc/audit/audit.rules and check the augenrules output for "Error sending add
       rule data request" to find the offending rule.
+  register: audit_load_incomplete
+  ignore_errors: true
   when:
     - auditd_active.rc == 0
     - audit_immutable_pre.stdout | default('') | trim != '2'
     - audit_rules_request_immutable.stdout | default('no') | trim == 'yes'
     - audit_immutable_post.stdout | default('') | trim != '2'
   listen: Reload auditd rules
-
-###############################################################################
-# fapolicyd Handlers - Application Whitelisting
-###############################################################################
-- name: Check if fapolicyd is running
-  ansible.builtin.command:
-    cmd: systemctl is-active fapolicyd
-  register: fapolicyd_active
-  changed_when: false
-  failed_when: false
-  listen: Reload fapolicyd rules
-
-- name: Update fapolicyd rules
-  ansible.builtin.command:
-    cmd: fapolicyd-cli --update
-  changed_when: true
-  when: fapolicyd_active.rc == 0
-  listen: Reload fapolicyd rules
 
 ###############################################################################
 # Sysctl Handlers - Kernel Parameter Tuning
@@ -200,6 +262,8 @@
   ansible.builtin.systemd:
     name: sshd
     state: restarted
+  register: sshd_restart
+  ignore_errors: true
   when: sshd_active.rc == 0
   listen: Restart sshd
 
@@ -218,6 +282,8 @@
   ansible.builtin.command:
     cmd: nmcli general reload conf
   changed_when: true
+  register: networkmanager_reload
+  ignore_errors: true
   when: networkmanager_active.rc == 0
   listen: Reload NetworkManager
 
@@ -236,6 +302,8 @@
   ansible.builtin.systemd:
     name: sssd
     state: restarted
+  register: sssd_restart
+  ignore_errors: true
   when: sssd_active.rc == 0
   listen: Restart sssd
 
@@ -254,6 +322,8 @@
   ansible.builtin.systemd:
     name: pcscd
     state: restarted
+  register: pcscd_restart
+  ignore_errors: true
   when: pcscd_active.rc == 0
   listen: Restart pcscd
 
@@ -272,5 +342,43 @@
   ansible.builtin.command:
     cmd: postfix reload
   changed_when: true
+  register: postfix_reload
+  ignore_errors: true
   when: postfix_active.rc == 0
   listen: Reload postfix
+
+###############################################################################
+# Handler Failures
+###############################################################################
+# Must stay the last handler: a failed host runs no later handler, so the handlers
+# above only report their errors (ignore_errors) and this one fails the host.
+- name: Fail if any handler did not complete
+  vars:
+    handler_results:
+      fagenrules --load: "{{ fagenrules_load_failure | default({}) }}"
+      fapolicyd not running after the load: "{{ fapolicyd_after_load_failure | default({}) }}"
+      augenrules --load: "{{ augenrules_load | default({}) }}"
+      audit immutable, reboot pending: "{{ audit_immutable_pending | default({}) }}"
+      audit load stopped before -e 2: "{{ audit_load_incomplete | default({}) }}"
+      sshd restart: "{{ sshd_restart | default({}) }}"
+      NetworkManager reload: "{{ networkmanager_reload | default({}) }}"
+      sssd restart: "{{ sssd_restart | default({}) }}"
+      pcscd restart: "{{ pcscd_restart | default({}) }}"
+      postfix reload: "{{ postfix_reload | default({}) }}"
+    handler_failures: >-
+      {{ handler_results | dict2items
+         | selectattr('value.failed', 'defined') | selectattr('value.failed')
+         | map(attribute='key') | list }}
+  ansible.builtin.fail:
+    msg: >-
+      Handlers failed on this host: {{ handler_failures | join('; ') }}.
+      Each error is printed above, marked "...ignoring".
+  when: handler_failures | length > 0
+  listen:
+    - Reload auditd rules
+    - Reload fapolicyd rules
+    - Restart sshd
+    - Reload NetworkManager
+    - Restart sssd
+    - Restart pcscd
+    - Reload postfix

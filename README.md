@@ -73,8 +73,9 @@ STIG-required configurations and are not typically modified:
 | `rhel_rke2_stig_audit_rules` | Audit rule definitions with STIG metadata (RHEL 9 and RHEL 10 each ship 50 rules, mapped to their version's STIG IDs) |
 | `rhel_rke2_stig_blacklist_modules` | List of 8 kernel modules to blacklist |
 
-`vars/main.yml` holds only the shared constant `rhel_rke2_stig_supported_majors`
-(`["9", "10"]`).
+`vars/main.yml` holds the shared constant `rhel_rke2_stig_supported_majors`
+(`["9", "10"]`) and the RKE2 paths derived from the install method (see
+[Tarball-installed RKE2](#tarball-installed-rke2)).
 
 ### Default Variables (defaults/main.yml)
 
@@ -83,6 +84,8 @@ inline documentation is in `defaults/main.yml`; the most commonly adjusted:
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
+| `rhel_rke2_stig_rke2_install_method` | `rpm` | How RKE2 was installed: `rpm` or `tarball` (see [Tarball-installed RKE2](#tarball-installed-rke2)) |
+| `rhel_rke2_stig_rke2_tar_prefix` | `/usr/local` | Tarball install prefix, `/usr/local` or `/opt/rke2`; ignored for `rpm` |
 | `rhel_rke2_stig_crypto_policy` | `FIPS` | System-wide crypto policy; AD-joined sites may need `FIPS:AD-SUPPORT` (see [RHEL-09-215105](#rhel-09-215105-fips-cryptographic-policy)) |
 | `rhel_rke2_stig_rp_filter_all` | `"2"` | RHEL 10 only: `net.ipv4.conf.all.rp_filter` (loose by default; STIG strict is `"1"`) |
 | `rhel_rke2_stig_ipv6_enabled` | `false` | RHEL 10 only: enable IPv6 forwarding as a dual-stack RKE2 exemption |
@@ -118,6 +121,69 @@ Entries already in the database for now-excluded paths otherwise report as
 `REMOVED` on the next check. The role warns but does not do this: a valid baseline
 must capture the final state of a specific deployed node, which is not knowable at
 role-apply or image-bake time.
+
+### Tarball-installed RKE2
+
+The role assumes RKE2 was installed from the RPMs. For a tarball install
+(`INSTALL_RKE2_METHOD=tar`, the method Rancher-managed upgrades use), set:
+
+```yaml
+rhel_rke2_stig_rke2_install_method: tarball
+rhel_rke2_stig_rke2_tar_prefix: /usr/local   # or /opt/rke2
+```
+
+An air-gapped install (`INSTALL_RKE2_ARTIFACT_PATH`) is also a tarball install,
+unless `INSTALL_RKE2_METHOD=rpm` is set too.
+
+The installer uses `/usr/local` unless `/usr/local` is a mount point or
+read-only; then it uses `/opt/rke2`. Check which one it chose with
+`ls /usr/local/bin/rke2 /opt/rke2/bin/rke2` and set the prefix to match.
+
+The RKE2 audit rules in `/etc/audit/rules.d/10-rke2-server.rules` then follow
+the install:
+
+| Rule | `/usr/local` | `/opt/rke2` |
+|------|--------------|-------------|
+| `rke2_exec`: `rke2`, `rke2-killall.sh`, `rke2-uninstall.sh` | `/usr/local/bin/` | `/opt/rke2/bin/` |
+| `rke2_binary`: write watch on `rke2` | `/usr/local/bin/rke2` | `/opt/rke2/bin/rke2` |
+| `rke2_service`: `rke2-server.service`, `rke2-agent.service` | `/usr/local/lib/systemd/system/` and `/etc/systemd/system/` | `/etc/systemd/system/` |
+| `rke2_service`: `rke2-server.env`, `rke2-agent.env` | `/usr/local/lib/systemd/system/` | `/opt/rke2/lib/systemd/system/` |
+
+The `/etc/systemd/system/` units are watched for both prefixes because a unit
+there overrides the installed one. The `rke2_binary` watch has no `auid` filter,
+so it also records a binary replaced by an upgrade running as a system service.
+
+For fapolicyd, the role writes `/etc/fapolicyd/rules.d/80-rke2.rules` with the
+same four directory allows the RKE2 RPM and the tarball installer write, and
+`60-rke2.rules` allows execution of `rke2`, `rke2-killall.sh` and
+`rke2-uninstall.sh` at the prefix by path. That path trust is a documented
+exception: see [RHEL-09-433016](#rhel-09-433016-fapolicyd-path-trust-for-tarball-installed-rke2).
+
+Play order:
+
+1. Install RKE2 by tarball without starting it.
+2. Run this role.
+3. Start `rke2-server` or `rke2-agent`.
+
+If the role runs before the install, it leaves out each tarball rule whose
+directory does not exist yet, or is not a directory, and prints a `WARNING:`
+naming them. One such rule would stop the audit load there and drop every later
+rule, `-e 2` included. With `tarball` this also covers the `/usr/local/bin/kubectl`
+and `/usr/local/bin/helm` rules: `/usr/local/bin` can be missing when `/usr/local`
+is a separate, empty mount, which is when the installer picks `/opt/rke2`.
+After installing RKE2, run the role again to add the rules. Where audit is
+immutable by then, the new rules load only at the next reboot, as described
+below. `rpm` installs are never filtered.
+
+Switching an existing host from `rpm` to `tarball` changes
+`10-rke2-server.rules`. Where audit is already immutable (`-e 2`), the new rules
+load only at the next reboot. The role then fails with a reboot message, or
+warns if `rhel_rke2_stig_audit_immutable_pending_is_fatal` is `false`.
+
+Every Rancher upgrade replaces the `rke2` binary, and AIDE reports it. Confirm
+the change came from the upgrade with `ausearch -k rke2_binary`, then re-baseline
+AIDE (`aide --init && mv -f /var/lib/aide/aide.db.new.gz /var/lib/aide/aide.db.gz`).
+The binary is never excluded from AIDE.
 
 ### Expected SCAP failures: cron permissions
 
@@ -309,8 +375,23 @@ requirements but are necessary for Kubernetes operation:
 | STIG Override | `/etc/sysctl.d/99-zzz-rke2-stig-override.conf` | Override STIG base conflicts |
 | NetworkManager | `/etc/NetworkManager/conf.d/rke2-canal.conf` | Ignore CNI interfaces |
 | RKE2 Audit Rules | `/etc/audit/rules.d/10-rke2-server.rules` | Audit K8s components |
-| fapolicyd Rules | `/etc/fapolicyd/rules.d/60-rke2.rules` | Whitelist storage paths |
+| RKE2 Data Directories | `/var/lib/rancher/rke2` and its `server`, `agent`, `agent/etc`, `agent/containerd` | Parents the RKE2 audit watches need |
+| fapolicyd Rules | `/etc/fapolicyd/rules.d/60-rke2.rules` | Whitelist storage paths, and the RKE2 binaries for a tarball install |
+| fapolicyd RKE2 Directories | `/etc/fapolicyd/rules.d/80-rke2.rules` | Tarball install only: the RKE2 directory allows the RPM otherwise provides |
 | Firewalld | Service disabled and masked | RKE2 uses iptables directly |
+
+The role creates the RKE2 data directories when they are absent, for both
+install methods: `/var/lib/rancher/rke2` (`0755`) and its `server`, `agent`,
+`agent/etc` and `agent/containerd` (`0700`), all `root:root`. A directory that
+already exists keeps its mode and owner. Without them, on a host where RKE2 has
+never started, `augenrules` stops at the first watch beneath a missing
+directory and drops every rule after it, `-e 2` included. Creating one reloads
+the audit rules, even when no rules file changed.
+
+After `rke2-uninstall.sh`, run the role again or remove
+`/etc/audit/rules.d/10-rke2-server.rules`. The uninstall removes the data
+directories those rules need, so the next audit load would stop at the first
+of them.
 
 ## STIG Exemptions Required
 
@@ -332,6 +413,7 @@ System Security Officer (ISSO) and documented in the System Security Plan (SSP).
 | [RHEL-09-215045](#rhel-09-215025--rhel-09-215045-nfs-utils-and-gssproxy) | V-257832 | CAT II | gssproxy must not be installed | Dependency of nfs-utils |
 | [RHEL-09-215105](#rhel-09-215105-fips-cryptographic-policy) | V-258241 | CAT I | FIPS systemwide crypto policy | Only if the site sets any value other than `FIPS`, such as `FIPS:AD-SUPPORT` |
 | [RHEL-09-672020](#rhel-09-215105-fips-cryptographic-policy) | V-258236 | CAT I | Crypto policy must not be overridden | Only if the site sets any value other than `FIPS`, such as `FIPS:AD-SUPPORT` |
+| [RHEL-09-433016](#rhel-09-433016-fapolicyd-path-trust-for-tarball-installed-rke2) | V-270180 | CAT II | fapolicy deny-all, permit-by-exception policy | Tarball installs only: the RKE2 binaries are allowed by path, not through the trust database |
 
 ---
 
@@ -1189,6 +1271,132 @@ AES-SHA2 Kerberos encryption types.
 Risk Acceptance: [Authorizing Official Signature and Date]
 ```
 
+---
+
+### RHEL-09-433016: fapolicyd Path Trust for Tarball-Installed RKE2
+
+| Field | Value |
+|-------|-------|
+| **STIG ID** | RHEL-09-433016 |
+| **Group ID** | V-270180 |
+| **Severity** | CAT II (Medium) |
+| **Rule Title** | The RHEL 9 fapolicy module must be configured to employ a deny-all, permit-by-exception policy to allow the execution of authorized software programs |
+| **Status** | EXCEPTION REQUIRED (only when `rhel_rke2_stig_rke2_install_method` is `tarball`) |
+
+#### STIG Requirement
+
+fapolicyd must deny execution by default and allow only authorized programs.
+An RPM-installed program is authorized because it is in the trust database,
+which fapolicyd builds from the RPM database. fapolicyd checks the file's size
+or hash against that entry only when `integrity` in `/etc/fapolicyd/fapolicyd.conf`
+is `size`, `ima` or `sha256`. The stock setting on RHEL 9 and RHEL 10 is
+`integrity = none`, which does no integrity checking, and this role does not
+change it.
+
+On RHEL 10, the matching V1R1 rule is RHEL-10-200602 (V-280971), CAT II: "RHEL
+10 must be configured to employ a deny-all, permit-by-exception policy to allow
+the execution of authorized software programs."
+
+#### This Role's Setting
+
+With `rhel_rke2_stig_rke2_install_method: tarball`, `/etc/fapolicyd/rules.d/60-rke2.rules`
+adds one rule per binary, where `<bin>` is `<prefix>/bin`:
+
+```
+allow perm=execute all : path=<bin>/rke2
+allow perm=execute all : path=<bin>/rke2-killall.sh
+allow perm=execute all : path=<bin>/rke2-uninstall.sh
+```
+
+The role also writes `/etc/fapolicyd/rules.d/80-rke2.rules` with the four
+directory allows that the RKE2 RPM and the tarball installer write. Those match
+an RPM install and are not part of this exception. With `rpm`, neither changes.
+
+#### Justification
+
+A tarball install puts the binaries outside the RPM database, so they are not
+in the trust database. The tarball has no RPM and no fapolicyd trust entry,
+and every Rancher upgrade replaces the binary in place.
+
+#### Impact Assessment
+
+| Aspect | Assessment |
+|--------|------------|
+| **Risk Level** | Medium |
+| **Attack Vector** | Trust is by path only: whatever file sits at one of the three paths runs, for any subject, whether or not it is in the trust database. No `integrity` setting applies to these rules |
+| **Reach** | The stock rules already let a trusted program running as root execute any file (`20-dracut.rules`), and allow any shell script (`72-shell.rules`). These rules therefore decide only when another subject runs the `rke2` binary |
+| **Compensating Controls** | See below |
+
+#### Compensating Controls
+
+1. **Binary write watch:** the `rke2_binary` audit rule (`-p wa`) records each
+   open of `<bin>/rke2` for writing and each change to its attributes, not each
+   write call. It has no `auid` filter, so it also records system services. It
+   watches `rke2` only, not the two scripts
+2. **Execution audit:** the `rke2_exec` audit rules record each run of the three
+   binaries by a user whose login UID is 1000 or higher. Runs from a direct root
+   login (login UID 0) or by a service with no login UID are not recorded
+3. **Write access:** the installer lays out every file and directory from the
+   release tarball as `root:root` with no group or other write. The role does not
+   enforce this; verify it with
+   `stat -c '%U:%G %A %n' <bin> <bin>/rke2 <bin>/rke2-killall.sh <bin>/rke2-uninstall.sh`
+4. **AIDE:** with stock `aide.conf`, `/usr` uses the `NORMAL` group, so under
+   `/usr/local` AIDE checks content hashes, mode, owner, group, links, ACL,
+   SELinux context and xattrs. `/opt` uses `CONTENT`, so under `/opt/rke2` AIDE
+   sees a content change but not a mode, owner or SELinux-context change. Check
+   the host's own `aide.conf`, which SCAP remediation may have changed
+
+#### Remediation Path
+
+The exception ends only when the three path rules are gone. Adding the binaries
+to the trust database does not end it: the rules match whether or not the file
+is trusted. The role has no option to leave them out and rewrites
+`60-rke2.rules` on each run.
+
+| Condition | Action |
+|-----------|--------|
+| **RPM install** (the remediation the role supports) | Install RKE2 from the RPMs, so upgrades keep the RPM database current, and set `rhel_rke2_stig_rke2_install_method: rpm`. The role then writes none of the three rules |
+| **Site-managed fapolicyd rules** | Set `rhel_rke2_stig_fapolicyd_enabled: false`, which also stops the role writing its other fapolicyd rules (`60-rke2.rules` and `80-rke2.rules`). The site then needs trust entries for the three binaries (`fapolicyd-cli --file add`, then `fapolicyd-cli --update`), refreshed after each upgrade, and `integrity = sha256` (or `ima`) for a hash check |
+
+#### Documentation Template for ISSO
+
+```
+STIG Exception Request
+
+System: [System Name]
+STIG ID: RHEL-09-433016 (RHEL 9) or RHEL-10-200602 (RHEL 10)
+Control: fapolicy deny-all, permit-by-exception policy
+
+Operational Requirement: RKE2 is installed from the tarball at [prefix], which
+Rancher-managed upgrades use. The binaries are not in the RPM database, so they
+are not in the fapolicyd trust database, and each upgrade replaces them in place.
+
+This Role's Setting: /etc/fapolicyd/rules.d/60-rke2.rules allows execution of
+[prefix]/bin/rke2, rke2-killall.sh and rke2-uninstall.sh by path.
+
+Risk: Trust is by path only. Any file written to those paths runs for any
+subject, whether or not it is in the trust database, and no fapolicyd
+integrity setting applies to it.
+
+Compensating Controls:
+- rke2_binary audit watch records each open of the rke2 binary for writing
+  and each attribute change (not the two scripts)
+- rke2_exec audit rules record each run by a user with a login UID of 1000
+  or higher; a direct root login is not recorded
+- The installer lays the binaries out root:root with no group or other write;
+  verified on this system with stat
+- AIDE checks the binaries ([full attributes under /usr/local | content only
+  under /opt/rke2])
+
+Remediation Path: The exception ends only when the three path rules are gone.
+Trust database entries do not end it, because the rules match whether or not
+the file is trusted. The role rewrites the rules on each run and has no option
+to leave them out; the remediation it supports is installing RKE2 from the
+RPMs (rhel_rke2_stig_rke2_install_method: rpm).
+
+Risk Acceptance: [ISSO Signature and Date]
+```
+
 ## Dependencies
 
 None. This role is designed to be standalone.
@@ -1244,7 +1452,8 @@ ansible-playbook site.yml --tags RHEL-09-611075
 | `/etc/sysctl.d/98-rke2.conf` | Kernel tuning for Kubernetes |
 | `/etc/sysctl.d/99-zzz-rke2-stig-override.conf` | Override STIG base sysctl conflicts |
 | `/etc/NetworkManager/conf.d/rke2-canal.conf` | CNI interface ignore list |
-| `/etc/fapolicyd/rules.d/60-rke2.rules` | Application whitelist for storage |
+| `/etc/fapolicyd/rules.d/60-rke2.rules` | Application whitelist for storage, and the RKE2 binaries for a tarball install |
+| `/etc/fapolicyd/rules.d/80-rke2.rules` | Tarball install only: RKE2 directory allows |
 
 ## Development Setup
 
@@ -1280,7 +1489,7 @@ This role is tested using Molecule with Podman:
 python -m pip install --require-hashes -r requirements.txt
 
 # Run full test suite
-molecule test
+molecule test --all
 
 # Run converge only (apply role)
 molecule converge

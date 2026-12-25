@@ -1,0 +1,28 @@
+---
+###############################################################################
+# Filename: molecule/tarball/install-layout.yml
+# Role: ansible-role-rhel-rke2-stig
+# Summary: Create the directories an RKE2 tarball install leaves behind
+# Last Updated: 25 Dec 2026
+# Classification: UNCLASSIFIED
+###############################################################################
+- name: Lay out the tarball install
+  hosts: all
+  gather_facts: false
+  vars_files:
+    - expected.yml
+  tasks:
+    - name: Remove the stand-in files
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop: "{{ rhel_rke2_stig_expected[inventory_hostname].stand_in_files }}"
+
+    - name: Create the install directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+      loop: "{{ rhel_rke2_stig_expected[inventory_hostname].install_dirs }}"

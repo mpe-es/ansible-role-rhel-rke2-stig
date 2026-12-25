@@ -8,12 +8,16 @@
 # Classification: UNCLASSIFIED
 ###############################################################################
 
+rhel_rke2_stig_rke2_install_method: rpm
+rhel_rke2_stig_rke2_tar_prefix: /usr/local
+
 ###############################################################################
 # fapolicyd Configuration - Application Whitelisting (RHEL-09-433016)
 # Note: These rules SUPPLEMENT the RKE2 RPM-provided rules (80-rke2.rules).
 #   The RPM covers /var/lib/rancher/, /opt/cni/, /run/k3s/, /var/lib/kubelet/.
 #   This role adds explicit rules for Longhorn/local-path storage paths and
-#   optional components like Helm.
+#   optional components like Helm. With a tarball install the role also
+#   writes 80-rke2.rules (#98).
 ###############################################################################
 # Enable/disable supplemental fapolicyd rules deployment
 rhel_rke2_stig_fapolicyd_enabled: true

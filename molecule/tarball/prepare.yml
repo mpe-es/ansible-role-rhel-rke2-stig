@@ -1,0 +1,55 @@
+---
+###############################################################################
+# Filename: molecule/tarball/prepare.yml
+# Role: ansible-role-rhel-rke2-stig
+# Summary: Prepare test containers for tarball-installed RKE2
+# Last Updated: 25 Dec 2026
+# Classification: UNCLASSIFIED
+###############################################################################
+- name: Prepare
+  ansible.builtin.import_playbook: ../default/prepare.yml
+
+- name: Pre-create an RKE2 data directory with a non-default mode
+  hosts: tarball-opt-rke2
+  gather_facts: false
+  tasks:
+    - name: Create the agent directory as 0755
+      ansible.builtin.file:
+        path: /var/lib/rancher/rke2/agent
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+- name: Lay out what an empty /usr/local mount and a stand-in file leave
+  hosts: tarball-opt-rke2
+  gather_facts: false
+  tasks:
+    - name: Find anything in /usr/local/bin
+      ansible.builtin.find:
+        paths: /usr/local/bin
+        file_type: any
+        hidden: true
+      register: usr_local_bin
+
+    - name: Remove the empty /usr/local/bin
+      ansible.builtin.file:
+        path: /usr/local/bin
+        state: absent
+      when: usr_local_bin.matched == 0
+
+    - name: Create /opt/rke2
+      ansible.builtin.file:
+        path: /opt/rke2
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Put a regular file where the bin directory goes
+      ansible.builtin.copy:
+        content: ""
+        dest: /opt/rke2/bin
+        owner: root
+        group: root
+        mode: '0644'

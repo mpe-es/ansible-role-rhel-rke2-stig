@@ -23,13 +23,18 @@
 -w /var/lib/rancher/ -p wa -k k8s_data
 
 ## Audit RKE2 binary execution
--a always,exit -F path=/usr/bin/rke2 -F perm=x -F auid>=1000 -F auid!=unset -k rke2_exec
--a always,exit -F path=/usr/bin/rke2-killall.sh -F perm=x -F auid>=1000 -F auid!=unset -k rke2_exec
--a always,exit -F path=/usr/bin/rke2-uninstall.sh -F perm=x -F auid>=1000 -F auid!=unset -k rke2_exec
+{% for path in rhel_rke2_stig_rke2_exec_paths if path | dirname not in rhel_rke2_stig_rke2_missing_dirs %}
+-a always,exit -F path={{ path }} -F perm=x -F auid>=1000 -F auid!=unset -k rke2_exec
+{% endfor %}
+{% for path in rhel_rke2_stig_rke2_binary_watch_paths if path | dirname not in rhel_rke2_stig_rke2_missing_dirs %}
+-w {{ path }} -p wa -k rke2_binary
+{% endfor %}
 
 ## Audit kubectl execution
 -a always,exit -F path=/usr/bin/kubectl -F perm=x -F auid>=1000 -F auid!=unset -k kubectl_exec
+{% if '/usr/local/bin' not in rhel_rke2_stig_rke2_missing_dirs %}
 -a always,exit -F path=/usr/local/bin/kubectl -F perm=x -F auid>=1000 -F auid!=unset -k kubectl_exec
+{% endif %}
 
 ## Audit crictl (container runtime) execution
 -a always,exit -F path=/usr/bin/crictl -F perm=x -F auid>=1000 -F auid!=unset -k container_runtime
@@ -74,13 +79,15 @@
 -w /var/lib/rancher/rke2/server/token -p wa -k k8s_token
 
 ## Audit RKE2 systemd service changes
--w /etc/systemd/system/rke2-server.service -p wa -k rke2_service
--w /etc/systemd/system/rke2-server.service.env -p wa -k rke2_service
--w /usr/lib/systemd/system/rke2-server.service -p wa -k rke2_service
+{% for path in rhel_rke2_stig_rke2_unit_watch_paths if path | dirname not in rhel_rke2_stig_rke2_missing_dirs %}
+-w {{ path }} -p wa -k rke2_service
+{% endfor %}
 
 ## Audit helm execution (if installed)
 -a always,exit -F path=/usr/bin/helm -F perm=x -F auid>=1000 -F auid!=unset -k helm_exec
+{% if '/usr/local/bin' not in rhel_rke2_stig_rke2_missing_dirs %}
 -a always,exit -F path=/usr/local/bin/helm -F perm=x -F auid>=1000 -F auid!=unset -k helm_exec
+{% endif %}
 
 ###############################################################################
 ## CONTAINER SECURITY AUDIT RULES (DoD Container STIG)
