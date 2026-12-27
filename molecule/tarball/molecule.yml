@@ -17,7 +17,7 @@ driver:
 
 platforms:
   - name: tarball-usr-local
-    image: quay.io/rockylinux/rockylinux:9-ubi-init@sha256:92924525c5f704fdc62ad5c5b935e1ed2f48bd99e800d1f9492d9fe43fa9eb57
+    image: quay.io/rockylinux/rockylinux:9-ubi-init@sha256:8dfd20248d01eb6a3c2f693ce2fef65890fae8391a4c2c3dc58e51455739c472
     pre_build_image: true
     privileged: true
     command: /usr/sbin/init
@@ -27,7 +27,7 @@ platforms:
       - AUDIT_WRITE
       - AUDIT_CONTROL
   - name: tarball-opt-rke2
-    image: quay.io/rockylinux/rockylinux:9-ubi-init@sha256:92924525c5f704fdc62ad5c5b935e1ed2f48bd99e800d1f9492d9fe43fa9eb57
+    image: quay.io/rockylinux/rockylinux:9-ubi-init@sha256:8dfd20248d01eb6a3c2f693ce2fef65890fae8391a4c2c3dc58e51455739c472
     pre_build_image: true
     privileged: true
     command: /usr/sbin/init
