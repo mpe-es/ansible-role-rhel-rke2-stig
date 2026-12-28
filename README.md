@@ -40,7 +40,7 @@ profile was applied at install time and handles:
 ## Requirements
 
 - **Ansible:** ansible-core 2.19 or higher (required by the pinned
-  `community.general` 14.0.1; CI runs 2.21)
+  `community.general` 14.1.0; CI runs 2.21)
 - **Python:** 3.11 or higher on the control node (ansible-core 2.19's floor)
 - **Target OS:** RHEL 9 or RHEL 10 (Enterprise Linux family)
 - **Privileges:** Root access required on target hosts
@@ -58,7 +58,7 @@ ansible-galaxy collection install -r requirements.yml
 | Collection | Pinned version |
 |------------|----------------|
 | `ansible.posix` | 2.2.2 |
-| `community.general` | 14.0.1 |
+| `community.general` | 14.1.0 |
 
 ## Role Variables
 
