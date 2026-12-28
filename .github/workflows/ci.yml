@@ -63,7 +63,7 @@ jobs:
         # contents: read); without nofilter, the local reporter needs a diff and
         # fails with "diff command is empty". fail_level: any fails on any
         # finding, including the shellcheck SC* info/style codes.
-        uses: reviewdog/action-actionlint@baca625080939c679f32b67cc19d618524b0adc2 # v1.85.2
+        uses: reviewdog/action-actionlint@d45c560fb3782db3d1dfa463ee1922f9ece3efa5 # v1.85.3
         with:
           reporter: local
           filter_mode: nofilter
